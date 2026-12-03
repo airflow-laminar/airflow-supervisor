@@ -59,7 +59,10 @@ def apply_subtasks(supervisor, subtasks, existing_tasks):
             if attribute:
                 parent = getattr(parent, attribute)
             parent >> task
-    dag.topological_sort()
+    if hasattr(dag, "check_cycle"):
+        dag.check_cycle()
+    else:
+        dag.topological_sort()
     supervisor._subtask_models = {tasks[name].task_id: model for name, model in subtasks.items()}
     supervisor._added_subtasks = {task.task_id for task in added}
     owned = {task.task_id for task in dag.tasks if task.task_id not in existing_tasks}

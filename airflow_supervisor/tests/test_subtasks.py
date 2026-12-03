@@ -183,7 +183,7 @@ def test_outer_dependencies_cover_added_roots_and_leaves(tmp_path, dag_type):
         ({"start-A": PythonTask(dependencies=["typo"])}, "Unknown dependency"),
         (
             {"start-A": PythonTask(dependencies=["start-B"]), "start-B": PythonTask(dependencies=["start-A"])},
-            "cyclic|cycle",
+            "(?i:cyclic|cycle)",
         ),
         ({"start-A": PythonTask(task_id="other")}, "cannot change its task ID"),
         ({"start-A": PythonTask(), "invalid-start-A": PythonTask()}, "Duplicate subtask override"),
