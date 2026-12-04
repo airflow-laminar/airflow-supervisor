@@ -57,7 +57,7 @@ collect program output in task logs and monitor retained services between runs.
 
 Use the [multi-instance viewer tutorial](docs/src/supervisor-viewer-tutorial.md)
 to view three instances across two container hosts. For existing deployments,
-[configure a read-only Supervisor view](docs/src/supervisor-viewer-how-to.md)
+[configure the Supervisor Viewer](docs/src/supervisor-viewer-how-to.md)
 with status timestamps and Airflow run/log links.
 
 Published documentation is available at
