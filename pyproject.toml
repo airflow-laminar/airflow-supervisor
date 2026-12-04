@@ -138,7 +138,7 @@ addopts = [
 testpaths = "airflow_supervisor/tests"
 
 [tool.ty.analysis]
-allowed-unresolved-imports = ["airflow.**", "fastapi.**", "flask.**"]
+allowed-unresolved-imports = ["airflow.**", "fastapi.**", "flask.**", "flask_wtf.csrf", "sqlalchemy"]
 
 [tool.ruff]
 line-length = 120
