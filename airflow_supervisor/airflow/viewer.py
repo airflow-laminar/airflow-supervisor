@@ -8,7 +8,7 @@ from xmlrpc.client import ServerProxy, Transport
 from pydantic import BaseModel, Field, HttpUrl, SecretStr
 from supervisor_pydantic import ProcessInfo, SupervisorRemoteXMLRPCClient
 
-from airflow_supervisor.config.viewer import SupervisorViewerConfiguration
+from airflow_supervisor.config.viewer import SupervisorViewerConfiguration, SupervisorViewerControl
 
 from .observability import _RPC_ERRORS
 from .programs import _variable_get, _variable_set
@@ -28,6 +28,7 @@ class InstanceObservation(BaseModel):
     run_url: HttpUrl | None = None
     log_url: HttpUrl | None = None
     web_url: HttpUrl | None = None
+    control: SupervisorViewerControl | None = None
 
 
 class SupervisorSnapshot(BaseModel):
@@ -74,6 +75,7 @@ def _observe(instance_id, instance, timeout, previous, credentials):
         run_url=instance.run_url,
         log_url=instance.log_url,
         web_url=instance.web_url,
+        control=instance.control,
     )
     if previous and (previous.host, previous.port) == (value.host, value.port):
         value.observed_at, value.processes = previous.observed_at, previous.processes

@@ -61,6 +61,10 @@ def test_collection_isolates_failures_preserves_last_observation_and_hides_crede
             ]
         }
     )
+    from airflow_supervisor.config.viewer import SupervisorViewerControl
+
+    control = SupervisorViewerControl(dag_id="service", run_id="manual__service", programs=["service"])
+    cfg.instances["host-a/main"].control = control
     clients = {
         port: Mock(_rpcurl=f"http://localhost:{port}/RPC2", getAllProcessInfo=Mock(return_value=[process()]))
         for port in [9001, 9011]
@@ -75,6 +79,10 @@ def test_collection_isolates_failures_preserves_last_observation_and_hides_crede
         result = collect_supervisor_status(cfg)
     assert result == {"host-a/main": True, "host-a/other": False, "host-b/main": True}
     snapshot = SupervisorSnapshot.model_validate(storage[cfg.variable_key])
+    assert snapshot.instances[0].control == control
+    html = render_viewer(snapshot)
+    assert html.count('data-control-dag="service"') == 1
+    assert 'data-action="stop" data-program="service"' in html
     failed = snapshot.instances[1]
     assert failed.observed_at is not None
     assert failed.observed_at.isoformat().replace("+00:00", "Z") == before["observed_at"]
@@ -329,11 +337,18 @@ def test_view_reads_selected_metadata_snapshot_without_contacting_instances(has_
         rpc.assert_not_called()
 
 
-def test_airflow_view_requires_authentication_and_has_no_write_routes(has_airflow):
+def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
     from airflow_pydantic.migration import _airflow_3
 
     from airflow_supervisor.ui import airflow as plugin
 
+    payload = {
+        "instance_id": "one",
+        "run_id": "manual__service",
+        "task_id": None,
+        "action": "stop",
+        "program": "worker",
+    }
     with patch.object(plugin, "load_snapshot", return_value=None) as load:
         if _airflow_3():
             from fastapi.testclient import TestClient
@@ -341,11 +356,32 @@ def test_airflow_view_requires_authentication_and_has_no_write_routes(has_airflo
             api_app = plugin.app
             client = TestClient(api_app)
             assert client.get("/").status_code == 401
+            path = "/control/service"
+            headers = {"Origin": "http://testserver"}
+            assert client.post(path, json=payload, headers=headers).status_code == 401
             load.assert_not_called()
             dependency = api_app.router.dependencies[0].dependency
             assert dependency is not None
             api_app.dependency_overrides[dependency] = lambda: None
             try:
+                api_app.dependency_overrides[plugin.get_user] = lambda: Mock(
+                    get_id=lambda: "42", get_name=lambda: "Operator"
+                )
+                manager = Mock(is_authorized_dag=Mock(return_value=False))
+                with (
+                    patch("airflow.api_fastapi.core_api.security.get_auth_manager", return_value=manager),
+                    patch("airflow.models.DagModel.get_team_name", return_value=None),
+                    patch.object(plugin, "queue_control", return_value=(202, "Queued")) as queue,
+                ):
+                    assert client.post(path, json=payload, headers=headers).status_code == 403
+                    queue.assert_not_called()
+                    assert manager.is_authorized_dag.call_args.kwargs["details"].id == "service"
+                    manager.is_authorized_dag.return_value = True
+                    assert client.post(path, json=payload).status_code == 403
+                    queue.assert_not_called()
+                    assert client.post(path, json=payload, headers=headers).status_code == 202
+                    assert queue.call_args.args[2].model_dump() == payload
+                    assert queue.call_args.args[3:] == ("42", "Operator")
                 response = client.get("/")
                 assert client.post("/").status_code == 405
                 assert client.post("/stop").status_code == 404
@@ -355,6 +391,7 @@ def test_airflow_view_requires_authentication_and_has_no_write_routes(has_airflo
             from flask import Flask
 
             flask_app = Flask(__name__)
+            flask_app.secret_key = "test-session-key"
             flask_app.register_blueprint(plugin.bp)
             client = flask_app.test_client()
             manager = Mock(
@@ -362,13 +399,84 @@ def test_airflow_view_requires_authentication_and_has_no_write_routes(has_airflo
                 is_logged_in=Mock(return_value=False),
                 get_url_login=Mock(return_value="/login"),
             )
-            with patch("airflow.www.auth.get_auth_manager", return_value=manager):
+            with (
+                patch("airflow.www.auth.get_auth_manager", return_value=manager),
+                patch.object(plugin, "get_auth_manager", return_value=manager),
+                patch("airflow.www.auth.render_template", return_value="Forbidden"),
+            ):
                 assert client.get("/airflow-supervisor/").status_code == 302
                 load.assert_not_called()
                 manager.is_authorized_view.return_value = True
                 response = client.get("/airflow-supervisor/")
                 assert client.post("/airflow-supervisor/").status_code == 405
                 assert client.post("/airflow-supervisor/stop").status_code == 404
+                manager.is_logged_in.return_value = True
+                manager.is_authorized_dag.return_value = False
+                endpoint = "/airflow-supervisor/control/service"
+                headers = {"Origin": "http://localhost"}
+                with patch.object(plugin, "queue_control", return_value=(202, "Queued")) as queue:
+                    blocked = client.post(endpoint, json=payload, headers=headers)
+                    assert blocked.status_code == 403
+                    queue.assert_not_called()
+                    manager.is_authorized_dag.return_value = True
+                    assert client.post(endpoint, json=payload).status_code == 403
+                    invalid = client.post(endpoint, json={**payload, "action": "unknown"}, headers=headers)
+                    assert invalid.status_code == 422
+                    queue.assert_not_called()
+                    assert client.post(endpoint, json=payload, headers=headers).status_code == 202
+                    assert queue.call_args.args[2].model_dump() == payload
         assert response.status_code == 200
         assert response.headers["Cache-Control"] == "no-store"
         assert "No observations yet" in response.text
+
+
+def test_queue_control_clears_only_the_selected_branch(has_airflow):
+    from contextlib import nullcontext
+
+    from airflow.utils.state import DagRunState, TaskInstanceState
+
+    from airflow_supervisor.ui import control
+
+    now = datetime.now(UTC)
+    snapshot = SupervisorSnapshot(
+        collected_at=now,
+        max_age=120,
+        instances=[
+            InstanceObservation(
+                instance_id="worker",
+                host="host-a",
+                port=9001,
+                attempted_at=now,
+                control={"dag_id": "service", "run_id": "manual__service", "programs": ["worker"]},
+            )
+        ],
+    )
+    operation = control.ControlRequest(instance_id="worker", run_id="manual__service", action="stop", program="worker")
+    skipped = TaskInstanceState.SKIPPED
+    guard = Mock(task_id="service-control-stop-worker.trigger", state=skipped)
+    stop = Mock(task_id="service-control-stop-worker.stop", state=skipped)
+    restart = Mock(task_id="service-control-restart-worker.restart", state=skipped)
+    session = Mock()
+    session.scalar.return_value = Mock(state=DagRunState.SUCCESS)
+    session.get.return_value = Mock(is_paused=False, get_is_active=Mock(return_value=True))
+    session.scalars.return_value = [guard, stop, restart]
+    with (
+        patch.object(control, "create_session", return_value=nullcontext(session)) as create,
+        patch.object(control, "clear_task_instances") as clear,
+        patch.object(control, "Log") as audit,
+    ):
+        unknown = operation.model_copy(update={"program": "unconfigured"})
+        assert control.queue_control(snapshot, "service", unknown, "42", "Operator")[0] == 404
+        assert control.queue_control(snapshot, "unrelated", operation, "42", "Operator")[0] == 404
+        old = operation.model_copy(update={"run_id": "manual__old"})
+        assert control.queue_control(snapshot, "service", old, "42", "Operator")[0] == 409
+        create.assert_not_called()
+        restart.state = TaskInstanceState.RUNNING
+        assert control.queue_control(snapshot, "service", operation, "42", "Operator")[0] == 409
+        clear.assert_not_called()
+        guard.set_state.assert_not_called()
+        restart.state = skipped
+        assert control.queue_control(snapshot, "service", operation, "42", "Operator")[0] == 202
+        guard.set_state.assert_called_once_with(TaskInstanceState.SUCCESS, session=session)
+        clear.assert_called_once_with([stop], session=session)
+        assert audit.call_args.kwargs["owner"] == "42"

@@ -21,7 +21,7 @@ def load_snapshot():
     return SupervisorSnapshot.model_validate(data) if data else None
 
 
-def render_viewer(snapshot):
+def render_viewer(snapshot, csrf_token=None):
     now = datetime.now(UTC)
     rows = []
     for value in snapshot.instances if snapshot else []:
@@ -45,4 +45,4 @@ def render_viewer(snapshot):
     templates = Environment(
         loader=FileSystemLoader(Path(__file__).parent / "templates"), autoescape=select_autoescape()
     )
-    return templates.get_template("instances.html").render(snapshot=snapshot, rows=rows)
+    return templates.get_template("instances.html").render(snapshot=snapshot, rows=rows, csrf_token=csrf_token)

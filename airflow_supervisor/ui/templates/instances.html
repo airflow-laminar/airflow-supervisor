@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="30">
+  {% if csrf_token %}<meta name="csrf-token" content="{{ csrf_token }}">{% endif %}
   <title>Supervisor instances</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
@@ -25,6 +26,9 @@
     .REACHABLE, .RUNNING { color: light-dark(#146038, #8bd8a8); }
     .UNREACHABLE, .STALE, .FATAL, .BACKOFF { color: light-dark(#92400e, #ffba80); }
     .actions { gap: .2rem .85rem; }
+    .control { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .5rem; margin: .4rem 0; }
+    .control strong { min-width: 8rem; }
+    .control button { font: inherit; cursor: pointer; }
     details { margin-top: .2rem; }
     summary { cursor: pointer; width: fit-content; }
     summary:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
@@ -51,6 +55,14 @@
       Refreshes every 30 seconds
     </p>
   </header>
+  {% macro controls(label, program="") %}
+  <div class="control" role="group" aria-label="Controls for {{ label }}">
+    <strong>{{ label }}</strong>
+    {% for action in ("start", "stop", "restart") %}
+    <button type="button" data-action="{{ action }}" data-program="{{ program }}">{{ action|capitalize }}</button>
+    {% endfor %}
+  </div>
+  {% endmacro %}
   <main>
     {% if not snapshot %}
     <p>No observations yet. Run the Supervisor collection task.</p>
@@ -107,12 +119,31 @@
           {% else %}
           <p>No processes observed.</p>
           {% endif %}
+          {% if instance.control %}
+          <div data-control-dag="{{ instance.control.dag_id }}" data-control-instance="{{ instance.instance_id }}"
+               data-run-id="{{ instance.control.run_id }}" data-task-id="{{ instance.control.task_id or '' }}">
+            {{ controls("All programs") }}
+            {% for program in instance.control.programs %}
+            {{ controls(program, program) }}
+            {% endfor %}
+            <p role="status"></p>
+          </div>
+          {% endif %}
         </div>
       </details>
     </article>
     {% endfor %}
     {% endif %}
   </main>
+  {% if rows|selectattr("value.control")|first %}
+  <dialog id="confirm-control" aria-labelledby="control-prompt">
+    <form method="dialog">
+      <p id="control-prompt"></p>
+      <button value="cancel" autofocus>Cancel</button>
+      <button value="confirm">Confirm</button>
+    </form>
+  </dialog>
+  {% endif %}
   <script>
     // Keep details open when the snapshot refreshes.
     try {
@@ -127,6 +158,51 @@
       }
     } catch {
       // Native disclosures still work when browser storage is unavailable.
+    }
+    const confirmation = document.getElementById("confirm-control");
+    for (const block of document.querySelectorAll("[data-control-dag]")) {
+      const buttons = block.querySelectorAll("button[data-action]");
+      const status = block.querySelector('[role="status"]');
+      for (const button of buttons) {
+        button.addEventListener("click", async () => {
+          const action = button.dataset.action;
+          const program = button.dataset.program || null;
+          const instance = block.dataset.controlInstance;
+          confirmation.querySelector("#control-prompt").textContent =
+            `${button.textContent} ${program || "all programs"} on ${instance}?`;
+          confirmation.returnValue = "";
+          const closed = new Promise(resolve => confirmation.addEventListener("close", resolve, {once: true}));
+          confirmation.showModal();
+          await closed;
+          if (confirmation.returnValue !== "confirm") return;
+
+          for (const item of buttons) item.disabled = true;
+          status.textContent = "Submitting control…";
+          try {
+            const headers = {"Content-Type": "application/json"};
+            const token = document.querySelector('meta[name="csrf-token"]');
+            if (token) headers["X-CSRFToken"] = token.content;
+            const response = await fetch("control/" + encodeURIComponent(block.dataset.controlDag), {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                instance_id: instance,
+                run_id: block.dataset.runId,
+                task_id: block.dataset.taskId || null,
+                action,
+                program,
+              }),
+            });
+            const result = await response.json();
+            status.textContent = result.message || (typeof result.detail === "string" ? result.detail : null) ||
+              `Airflow returned HTTP ${response.status}.`;
+          } catch {
+            status.textContent = "Airflow could not accept the control. Check the run and your permissions.";
+          } finally {
+            for (const item of buttons) item.disabled = false;
+          }
+        });
+      }
     }
   </script>
 </body>
