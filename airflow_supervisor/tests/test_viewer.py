@@ -420,6 +420,8 @@ def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
                     queue.assert_not_called()
                     manager.is_authorized_dag.return_value = True
                     assert client.post(endpoint, json=payload).status_code == 403
+                    invalid = client.post(endpoint, json={**payload, "action": "unknown"}, headers=headers)
+                    assert invalid.status_code == 422
                     queue.assert_not_called()
                     assert client.post(endpoint, json=payload, headers=headers).status_code == 202
                     assert queue.call_args.args[2].model_dump() == payload
@@ -463,6 +465,9 @@ def test_queue_control_clears_only_the_selected_branch(has_airflow):
         patch.object(control, "clear_task_instances") as clear,
         patch.object(control, "Log") as audit,
     ):
+        unknown = operation.model_copy(update={"program": "unconfigured"})
+        assert control.queue_control(snapshot, "service", unknown, "42", "Operator")[0] == 404
+        assert control.queue_control(snapshot, "unrelated", operation, "42", "Operator")[0] == 404
         old = operation.model_copy(update={"run_id": "manual__old"})
         assert control.queue_control(snapshot, "service", old, "42", "Operator")[0] == 409
         create.assert_not_called()
