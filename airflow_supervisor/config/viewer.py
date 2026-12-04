@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from airflow_pydantic import BaseModel
-from pydantic import Field, HttpUrl, field_serializer
+from pydantic import Field, HttpUrl, field_serializer, field_validator
 
 from .supervisor import SupervisorAirflowConfiguration
 
@@ -12,6 +12,15 @@ class SupervisorViewerInstance(BaseModel):
     cfg: SupervisorAirflowConfiguration
     run_url: HttpUrl | None = None
     log_url: HttpUrl | None = None
+    web_url: HttpUrl | None = None
+    credentials_variable: str | None = Field(default=None, min_length=1)
+
+    @field_validator("web_url")
+    @classmethod
+    def _validate_web_url(cls, url):
+        if url and (url.username is not None or url.password is not None):
+            raise ValueError("Supervisor web URLs must not contain credentials")
+        return url
 
 
 class SupervisorViewerConfiguration(BaseModel):

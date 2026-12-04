@@ -1,10 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
+from urllib.parse import quote
 from xml.parsers.expat import ExpatError
 from xmlrpc.client import ServerProxy, Transport
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, SecretStr
 from supervisor_pydantic import ProcessInfo, SupervisorRemoteXMLRPCClient
 
 from airflow_supervisor.config.viewer import SupervisorViewerConfiguration
@@ -26,6 +27,7 @@ class InstanceObservation(BaseModel):
     processes: list[ProcessInfo] = Field(default_factory=list)
     run_url: HttpUrl | None = None
     log_url: HttpUrl | None = None
+    web_url: HttpUrl | None = None
 
 
 class SupervisorSnapshot(BaseModel):
@@ -47,7 +49,22 @@ class _TimeoutTransport(Transport):
         return self._connection[1]
 
 
-def _observe(instance_id, instance, timeout, previous):
+def _read_credentials(key):
+    try:
+        value = _variable_get(key)
+    except Exception:  # noqa: BLE001
+        # A secrets backend exception can include sensitive data.
+        return None
+    if not isinstance(value, dict):
+        return None
+    username, password = value.get("username"), value.get("password")
+    if not isinstance(username, str) or not username or not isinstance(password, str) or not password:
+        return None
+    # The SDK interpolates credentials in the XML-RPC URL. Encode userinfo delimiters.
+    return {"username": quote(username, safe=""), "password": SecretStr(quote(password, safe=""))}
+
+
+def _observe(instance_id, instance, timeout, previous, credentials):
     cfg = instance.cfg
     value = InstanceObservation(
         instance_id=instance_id,
@@ -56,9 +73,15 @@ def _observe(instance_id, instance, timeout, previous):
         attempted_at=datetime.now(UTC),
         run_url=instance.run_url,
         log_url=instance.log_url,
+        web_url=instance.web_url,
     )
     if previous and (previous.host, previous.port) == (value.host, value.port):
         value.observed_at, value.processes = previous.observed_at, previous.processes
+    if instance.credentials_variable:
+        if credentials is None:
+            value.error = "Could not load Supervisor credentials from the configured Airflow Variable."
+            return value
+        cfg = cfg.model_copy(update=credentials)
     try:
         client = SupervisorRemoteXMLRPCClient(cfg)
         # The SDK has no transport option; keep its response parsing while bounding I/O.
@@ -82,9 +105,16 @@ def collect_supervisor_status(cfg):
     saved = _variable_get(cfg.variable_key)
     previous = SupervisorSnapshot.model_validate(saved) if saved else None
     by_id = {value.instance_id: value for value in previous.instances} if previous else {}
+    # Resolve Variables on the task thread, before the concurrent XML-RPC requests.
+    credential_keys = {
+        instance.credentials_variable for instance in cfg.instances.values() if instance.credentials_variable
+    }
+    credentials = {key: _read_credentials(key) for key in credential_keys}
     with ThreadPoolExecutor(max_workers=min(4, len(cfg.instances))) as pool:
         futures = [
-            pool.submit(_observe, name, instance, cfg.timeout, by_id.get(name))
+            pool.submit(
+                _observe, name, instance, cfg.timeout, by_id.get(name), credentials.get(instance.credentials_variable)
+            )
             for name, instance in cfg.instances.items()
         ]
         values = [future.result() for future in futures]

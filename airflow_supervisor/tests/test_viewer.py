@@ -1,4 +1,5 @@
 import json
+from base64 import b64encode
 from datetime import UTC, datetime, timedelta
 from threading import Thread
 from unittest.mock import Mock, patch
@@ -95,12 +96,15 @@ def test_changed_endpoint_does_not_retain_previous_processes(storage):
     assert not value["processes"] and value["observed_at"] is None
 
 
-def test_real_xmlrpc_probe_isolates_malformed_responses_and_only_reads_processes(storage):
+@pytest.mark.parametrize("use_variable", [False, True])
+def test_real_xmlrpc_probe_isolates_malformed_responses_and_only_reads_processes(storage, use_variable):
     calls = []
+    password = "p@ss:/#%" if use_variable else "secret"
+    auth = b64encode(f"reader:{password}".encode()).decode()
 
     class Handler(SimpleXMLRPCRequestHandler):
         def do_POST(self):
-            assert self.headers["Authorization"] == "Basic cmVhZGVyOnNlY3JldA=="
+            assert self.headers["Authorization"] == f"Basic {auth}"
             if self.path == "/not-xml":
                 self.rfile.read(int(self.headers["Content-Length"]))
                 self.send_response(200)
@@ -135,6 +139,9 @@ def test_real_xmlrpc_probe_isolates_malformed_responses_and_only_reads_processes
                     }
                 }
             )
+            if use_variable:
+                storage["test-access"] = {"username": "reader", "password": password}
+                cfg.instances["live"].credentials_variable = "test-access"
             malformed = cfg.instances["live"].model_copy(deep=True)
             malformed.cfg.rpcpath = "/not-xml"
             cfg.instances["malformed"] = malformed
@@ -142,9 +149,31 @@ def test_real_xmlrpc_probe_isolates_malformed_responses_and_only_reads_processes
         finally:
             server.shutdown()
             thread.join()
+    assert password not in json.dumps(storage[cfg.variable_key])
+    assert "test-access" not in json.dumps(storage[cfg.variable_key])
     assert calls == ["getAllProcessInfo"]
     assert storage[cfg.variable_key]["instances"][0]["processes"][0]["state"] == 0
     assert storage[cfg.variable_key]["instances"][1]["error"] == "XML-RPC request failed (ExpatError)"
+
+
+def test_bad_credentials_variable_does_not_probe_or_interrupt_other_instances(storage):
+    cfg = SupervisorViewerConfiguration(
+        instances={
+            "private": {
+                "cfg": {"host": "private", "program": {}},
+                "credentials_variable": "missing-or-invalid",
+            },
+            "public": {"cfg": {"host": "public", "program": {}}},
+        },
+    )
+    storage["missing-or-invalid"] = {"password": "never-exposed"}
+    client = Mock(_rpcurl="http://localhost:9001/RPC2", getAllProcessInfo=Mock(return_value=[process()]))
+    with patch("airflow_supervisor.airflow.viewer.SupervisorRemoteXMLRPCClient", return_value=client) as rpc:
+        assert collect_supervisor_status(cfg) == {"private": False, "public": True}
+    rpc.assert_called_once_with(cfg.instances["public"].cfg)
+    snapshot = SupervisorSnapshot.model_validate(storage[cfg.variable_key])
+    assert "configured Airflow Variable" in (snapshot.instances[0].error or "")
+    assert "never-exposed" not in json.dumps(storage[cfg.variable_key])
 
 
 def test_timeout_is_bounded_and_does_not_block_another_instance(storage):
@@ -178,7 +207,8 @@ def test_render_distinguishes_stopped_unreachable_and_stale_and_escapes_text():
                 attempted_at=now,
                 observed_at=now,
                 reachable=True,
-                processes=[process(0)],
+                processes=[process(0), process(10), process(20)],
+                web_url="https://supervisor.example/instance/",
                 run_url="https://airflow.example/dags/service/runs/manual__example",
                 log_url="https://airflow.example/dags/service/grid?tab=logs",
             ),
@@ -206,8 +236,12 @@ def test_render_distinguishes_stopped_unreachable_and_stale_and_escapes_text():
     assert "STOPPED" in html and "UNREACHABLE" in html and "STALE" in html
     assert "Process states below are from the last successful observation" in html
     assert "<script>bad</script>" not in html and "&lt;script&gt;bad&lt;/script&gt;" in html
-    assert "https://airflow.example/dags/service/runs/manual__example" in html
-    assert "https://airflow.example/dags/service/grid?tab=logs" in html
+    assert '<a href="https://supervisor.example/instance/">Supervisor</a>' in html
+    assert '<a href="https://airflow.example/dags/service/runs/manual__example">Airflow run</a>' in html
+    assert '<a href="https://airflow.example/dags/service/grid?tab=logs">Airflow logs</a>' in html
+    assert "1/3 processes running" in html and "1 starting" in html
+    assert "1/1 processes running (last observed)" in html
+    assert '<details data-instance="host-a/main">' in html
     assert "No Airflow links configured" in html
     assert "No observations yet" in render_viewer(None)
 
@@ -231,7 +265,12 @@ def test_airflow_config_can_build_collection_task():
                                     "cfg": {
                                         "_target_": "airflow_supervisor.SupervisorViewerConfiguration",
                                         "instances": {
-                                            "one": {"cfg": {"host": "host-a", "program": {}, "password": "demo"}}
+                                            "one": {
+                                                "cfg": {"host": "host-a", "program": {}},
+                                                "credentials_variable": "supervisor-access",
+                                                "web_url": "https://supervisor.example/",
+                                            },
+                                            "inline": {"cfg": {"host": "host-b", "program": {}, "password": "demo"}},
                                         },
                                     }
                                 },
@@ -246,9 +285,14 @@ def test_airflow_config_can_build_collection_task():
     task = cfg.dags["supervisor-observations"].tasks["collect"]
     assert isinstance(task.op_kwargs["cfg"], SupervisorViewerConfiguration)
     arguments = task.model_dump(exclude_unset=True)["op_kwargs"]["cfg"]
-    assert arguments["instances"]["one"]["cfg"]["password"] == "demo"
-    password = SupervisorViewerConfiguration.model_validate(arguments).instances["one"].cfg.password
+    assert arguments["instances"]["inline"]["cfg"]["password"] == "demo"
+    instances = SupervisorViewerConfiguration.model_validate(arguments).instances
+    password = instances["inline"].cfg.password
     assert password is not None and password.get_secret_value() == "demo"
+    instance = instances["one"]
+    assert instance.credentials_variable == "supervisor-access"
+    assert instance.cfg.password is None
+    assert str(instance.web_url) == "https://supervisor.example/"
     assert "collect_supervisor_status" in cfg.dags["supervisor-observations"].render()
 
 
