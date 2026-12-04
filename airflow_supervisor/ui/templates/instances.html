@@ -7,52 +7,127 @@
   <title>Supervisor instances</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-    body { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
-    h1 { margin-bottom: .4rem; } h2 { font-size: 1.2rem; margin-bottom: .3rem; }
-    article { border-top: 1px solid #8888; margin-top: 2rem; padding-top: .5rem; }
-    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #8885; }
-    .status { font-weight: bold; } .REACHABLE { color: #18864b; }
-    .UNREACHABLE, .STALE { color: #b75b19; }
-    .detail { color: #777; } a { color: #367ac8; margin-right: 1rem; }
-    .scroll { overflow-x: auto; } code { overflow-wrap: anywhere; }
+    body { max-width: 1100px; margin: 1.25rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; margin: .65rem 0 .25rem; }
+    h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+    p { margin: .4rem 0; }
+    a { color: LinkText; }
+    .toolbar, .instance-header, .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; }
+    .toolbar, .instance-header { justify-content: space-between; }
+    .collection, .endpoint, .status, .process-count, .actions, details { font-size: .875rem; }
+    .collection { margin-bottom: .75rem; }
+    .instance { border-top: 1px solid #8887; padding: .55rem 0; }
+    .instance-header { align-items: center; }
+    .identity { flex: 1 1 15rem; min-width: 0; }
+    .endpoint { display: block; }
+    .health { flex: 1 1 14rem; }
+    .status { font-weight: 650; }
+    .REACHABLE, .RUNNING { color: light-dark(#146038, #8bd8a8); }
+    .UNREACHABLE, .STALE, .FATAL, .BACKOFF { color: light-dark(#92400e, #ffba80); }
+    .actions { gap: .2rem .85rem; }
+    details { margin-top: .2rem; }
+    summary { cursor: pointer; width: fit-content; }
+    summary:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+    .details-body { margin: .5rem 0 .25rem; }
+    .detail { color: light-dark(#4b5563, #c5cbd3); }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+    th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #8885; }
+    th { white-space: nowrap; }
+    code { overflow-wrap: anywhere; }
+    @media (min-width: 900px) {
+      .identity, .health { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .65rem; }
+      .identity { flex-basis: 20rem; }
+      .health { flex-basis: 19rem; }
+    }
   </style>
 </head>
 <body>
-  <nav><a href="../">Airflow</a></nav>
-  <h1>Supervisor instances</h1>
-  <p>Read-only observations. Refreshes every 30 seconds. <a href="">Refresh now</a></p>
-  {% if not snapshot %}
-  <p>No observations yet. Run the Supervisor collection task.</p>
-  {% else %}
-  <p>{{ rows|length }} instances · Collection completed {{ snapshot.collected_at.isoformat() }}</p>
-  {% for row in rows %}
-  {% set instance = row.value %}
-  <article>
-    <h2>{{ instance.instance_id }} <span class="status {{ row.status }}">{{ row.status }}</span></h2>
-    <p><code>{{ instance.host }}:{{ instance.port }}</code></p>
-    <p class="detail">Last attempted {{ instance.attempted_at.isoformat() }}.<br>
-      {% if instance.observed_at %}Last observed {{ instance.observed_at.isoformat() }} ({{ row.age }} seconds ago).
-      {% else %}No successful observation.{% endif %}
+  <header>
+    <nav class="toolbar" aria-label="Viewer navigation"><a href="../">Airflow</a><a href="">Refresh now</a></nav>
+    <h1>Supervisor instances</h1>
+    <p class="collection detail">
+      {% if snapshot %}{{ rows|length }} instances · Collected {{ snapshot.collected_at.isoformat() }} · {% endif %}
+      Refreshes every 30 seconds
     </p>
-    {% if instance.error %}<p>{{ instance.error }}</p>{% endif %}
-    {% if instance.run_url %}<a href="{{ instance.run_url }}">Airflow run</a>{% endif %}
-    {% if instance.log_url %}<a href="{{ instance.log_url }}">Airflow logs</a>{% endif %}
-    {% if not instance.run_url and not instance.log_url %}<p>No Airflow links configured.</p>{% endif %}
-    {% if row.status != "REACHABLE" and instance.processes %}
-    <p>Process states below are from the last successful observation.</p>
+  </header>
+  <main>
+    {% if not snapshot %}
+    <p>No observations yet. Run the Supervisor collection task.</p>
+    {% else %}
+    {% for row in rows %}
+    {% set instance = row.value %}
+    <article class="instance">
+      <header class="instance-header">
+        <div class="identity">
+          <h2>{{ instance.instance_id }}</h2>
+          <code class="endpoint">{{ instance.host }}:{{ instance.port }}</code>
+        </div>
+        <div class="health">
+          <div class="status {{ row.status }}">{{ row.status }}</div>
+          <div class="process-count detail">
+            {% if instance.observed_at %}
+            {{ row.running }}/{{ instance.processes|length }} processes running{% if row.status != "REACHABLE" %} (last observed){% endif %}
+            {% for state, count in row.states.items() %} · {{ count }} {{ state|lower }}{% endfor %}
+            {% else %}
+            No successful observation
+            {% endif %}
+          </div>
+        </div>
+        {% if instance.web_url or instance.run_url or instance.log_url %}
+        <nav class="actions" aria-label="Links for {{ instance.instance_id }}">
+          {% if instance.web_url %}<a href="{{ instance.web_url }}">Supervisor</a>{% endif %}
+          {% if instance.run_url %}<a href="{{ instance.run_url }}">Airflow run</a>{% endif %}
+          {% if instance.log_url %}<a href="{{ instance.log_url }}">Airflow logs</a>{% endif %}
+        </nav>
+        {% endif %}
+      </header>
+      <details data-instance="{{ instance.instance_id }}">
+        <summary aria-label="Process details for {{ instance.instance_id }}">Process details</summary>
+        <div class="details-body">
+          <p class="detail">Last attempted {{ instance.attempted_at.isoformat() }}.<br>
+            {% if instance.observed_at %}Last observed {{ instance.observed_at.isoformat() }} ({{ row.age }} seconds ago).
+            {% else %}No successful observation.{% endif %}
+          </p>
+          {% if instance.error %}<p>{{ instance.error }}</p>{% endif %}
+          {% if not instance.run_url and not instance.log_url %}<p>No Airflow links configured.</p>{% endif %}
+          {% if row.status != "REACHABLE" and instance.processes %}
+          <p>Process states below are from the last successful observation.</p>
+          {% endif %}
+          {% if instance.processes %}
+          <div class="scroll" role="region" aria-label="Processes for {{ instance.instance_id }}" tabindex="0"><table>
+            <thead><tr><th scope="col">Group / process</th><th scope="col">State</th><th scope="col">PID</th><th scope="col">Exit status</th><th scope="col">Spawn error</th></tr></thead>
+            <tbody>
+              {% for process in instance.processes %}
+              <tr><th scope="row">{{ process.group }}:{{ process.name }}</th><td class="status {{ process.state.name }}">{{ process.state.name }}</td>
+                <td>{{ process.pid }}</td><td>{{ process.exitstatus }}</td><td>{{ process.spawnerr or '—' }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table></div>
+          {% else %}
+          <p>No processes observed.</p>
+          {% endif %}
+        </div>
+      </details>
+    </article>
+    {% endfor %}
     {% endif %}
-    <div class="scroll"><table>
-      <thead><tr><th>Group / process</th><th>State</th><th>PID</th><th>Exit status</th><th>Spawn error</th></tr></thead>
-      <tbody>
-      {% for process in instance.processes %}
-      <tr><td>{{ process.group }}:{{ process.name }}</td><td>{{ process.state.name }}</td>
-        <td>{{ process.pid }}</td><td>{{ process.exitstatus }}</td><td>{{ process.spawnerr or '—' }}</td></tr>
-      {% else %}<tr><td colspan="5">No processes observed.</td></tr>{% endfor %}
-      </tbody>
-    </table></div>
-  </article>
-  {% endfor %}
-  {% endif %}
+  </main>
+  <script>
+    // Keep details open when the snapshot refreshes.
+    try {
+      const key = "supervisor-viewer:" + location.pathname;
+      const sections = Array.from(document.querySelectorAll("details[data-instance]"));
+      const open = new Set(JSON.parse(sessionStorage.getItem(key) || "[]"));
+      for (const section of sections) {
+        section.open = open.has(section.dataset.instance);
+        section.addEventListener("toggle", () => {
+          sessionStorage.setItem(key, JSON.stringify(sections.filter(item => item.open).map(item => item.dataset.instance)));
+        });
+      }
+    } catch {
+      // Native disclosures still work when browser storage is unavailable.
+    }
+  </script>
 </body>
 </html>
