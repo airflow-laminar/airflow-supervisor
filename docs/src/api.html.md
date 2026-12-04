@@ -12,7 +12,8 @@
 | `max_age`      | `120` seconds                  | Positive maximum age of the last probe before the UI marks an instance stale. |
 
 Each `SupervisorViewerInstance` contains `cfg` (a local or SSH Supervisor
-configuration), optional HTTP(S) `run_url`, and optional HTTP(S) `log_url`.
+configuration), optional HTTP(S) `run_url`, `log_url` and `web_url`, and optional
+`credentials_variable` and `control` fields.
 `program={}` is valid when only endpoint settings are supplied. Collection reads
 all processes, including event listeners, regardless of configured program names.
 
@@ -32,8 +33,24 @@ Supervisor configurations are not stored in the snapshot.
 
 The viewer reads the Variable selected by `AIRFLOW_SUPERVISOR_SNAPSHOT_KEY`
 (default `airflow-supervisor:instances`). It refreshes every 30 seconds and never
-initiates XML-RPC calls. Its only application route is GET
-`/airflow-supervisor/`; it provides no process-control endpoints.
+initiates XML-RPC calls.
+
+`SupervisorViewerControl` enables controls on one instance:
+
+| Field      | Default    | Meaning                                                                                         |
+|------------|------------|-------------------------------------------------------------------------------------------------|
+| `dag_id`   | Required   | Airflow DAG that owns the lifecycle.                                                            |
+| `run_id`   | Required   | Existing run that contains the control branches.                                                |
+| `task_id`  | DAG ID     | Lifecycle task prefix, such as an `airflow-config` task key.                                    |
+| `programs` | Empty list | Supervisor groups offered as individual controls. All-program actions use the entire lifecycle. |
+
+POST `/airflow-supervisor/control/{dag_id}` requires access to the Airflow
+website and edit access to the DAG’s task instances. It queues the selected
+start, stop, or restart branch by marking its guard successful and clearing
+only its operation tasks. Accepted operations produce a `supervisor_control`
+event in the Airflow audit log. The scheduler executes the tasks and the
+collector updates the displayed status. The viewer accepts one operation at a
+time per configured lifecycle run.
 
 | Display state   | Meaning                                                                                                    |
 |-----------------|------------------------------------------------------------------------------------------------------------|
@@ -42,8 +59,8 @@ initiates XML-RPC calls. Its only application route is GET
 | `STALE`         | The latest probe is older than `max_age`, regardless of its previous result.                               |
 
 Reachability is separate from individual process state and application readiness.
-A reachable instance can contain stopped or failed processes. The viewer does
-not evaluate replica availability or restart programs.
+A reachable instance can contain stopped or failed processes. The viewer reports
+process state and reachability.
 
 ## Typed subtask overrides
 

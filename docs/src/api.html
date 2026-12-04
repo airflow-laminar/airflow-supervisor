@@ -159,7 +159,8 @@
 </tbody>
 </table>
 <p>Each <code class="docutils literal notranslate"><span class="pre">SupervisorViewerInstance</span></code> contains <code class="docutils literal notranslate"><span class="pre">cfg</span></code> (a local or SSH Supervisor
-configuration), optional HTTP(S) <code class="docutils literal notranslate"><span class="pre">run_url</span></code>, and optional HTTP(S) <code class="docutils literal notranslate"><span class="pre">log_url</span></code>.
+configuration), optional HTTP(S) <code class="docutils literal notranslate"><span class="pre">run_url</span></code>, <code class="docutils literal notranslate"><span class="pre">log_url</span></code> and <code class="docutils literal notranslate"><span class="pre">web_url</span></code>, and optional
+<code class="docutils literal notranslate"><span class="pre">credentials_variable</span></code> and <code class="docutils literal notranslate"><span class="pre">control</span></code> fields.
 <code class="docutils literal notranslate"><span class="pre">program={}</span></code> is valid when only endpoint settings are supplied. Collection reads
 all processes, including event listeners, regardless of configured program names.</p>
 <p><code class="docutils literal notranslate"><span class="pre">collect_supervisor_status(cfg)</span></code> accepts a model or its serialized dictionary.
@@ -176,8 +177,41 @@ the previous endpoint’s process details. RPC usernames, passwords, and complet
 Supervisor configurations are not stored in the snapshot.</p>
 <p>The viewer reads the Variable selected by <code class="docutils literal notranslate"><span class="pre">AIRFLOW_SUPERVISOR_SNAPSHOT_KEY</span></code>
 (default <code class="docutils literal notranslate"><span class="pre">airflow-supervisor:instances</span></code>). It refreshes every 30 seconds and never
-initiates XML-RPC calls. Its only application route is GET
-<code class="docutils literal notranslate"><span class="pre">/airflow-supervisor/</span></code>; it provides no process-control endpoints.</p>
+initiates XML-RPC calls.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SupervisorViewerControl</span></code> enables controls on one instance:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dag_id</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Airflow DAG that owns the lifecycle.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run_id</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Existing run that contains the control branches.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">task_id</span></code></p></td>
+<td><p>DAG ID</p></td>
+<td><p>Lifecycle task prefix, such as an <code class="docutils literal notranslate"><span class="pre">airflow-config</span></code> task key.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">programs</span></code></p></td>
+<td><p>Empty list</p></td>
+<td><p>Supervisor groups offered as individual controls. All-program actions use the entire lifecycle.</p></td>
+</tr>
+</tbody>
+</table>
+<p>POST <code class="docutils literal notranslate"><span class="pre">/airflow-supervisor/control/{dag_id}</span></code> requires access to the Airflow
+website and edit access to the DAG’s task instances. It queues the selected
+start, stop, or restart branch by marking its guard successful and clearing
+only its operation tasks. Accepted operations produce a <code class="docutils literal notranslate"><span class="pre">supervisor_control</span></code>
+event in the Airflow audit log. The scheduler executes the tasks and the
+collector updates the displayed status. The viewer accepts one operation at a
+time per configured lifecycle run.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Display state</p></th>
@@ -197,8 +231,8 @@ initiates XML-RPC calls. Its only application route is GET
 </tbody>
 </table>
 <p>Reachability is separate from individual process state and application readiness.
-A reachable instance can contain stopped or failed processes. The viewer does
-not evaluate replica availability or restart programs.</p>
+A reachable instance can contain stopped or failed processes. The viewer reports
+process state and reachability.</p>
 </section>
 <section id="typed-subtask-overrides">
 <h2>Typed subtask overrides<a class="headerlink" href="#typed-subtask-overrides" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#typed-subtask-overrides'">¶</a></h2>

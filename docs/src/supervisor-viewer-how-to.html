@@ -234,6 +234,31 @@ The status collector does not copy process logs into its own task log. Native
 Supervisor logs remain available through the existing Supervisor/Multivisor
 interfaces; their control endpoints are separate from the Airflow viewer.</p>
 </section>
+<section id="start-stop-or-restart-programs">
+<h2>Start, stop, or restart programs<a class="headerlink" href="#start-stop-or-restart-programs" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#start-stop-or-restart-programs'">¶</a></h2>
+<p>Choose an existing run of the Airflow DAG that manages the instance. It must
+have the <a class="reference internal" href="how-to.html#how-to-control-a-program-independently"><span class="std std-ref">per-program control branches</span></a>.
+Keep that run ID current if your workload changes runs.</p>
+<p>For an instance managed by the task <code class="docutils literal notranslate"><span class="pre">run</span></code> in DAG <code class="docutils literal notranslate"><span class="pre">services</span></code>, add this to the
+instance in your collection configuration:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nt">control</span><span class="p">:</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">dag_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">services</span>
+</span><span id="line-3"><span class="w">  </span><span class="nt">run_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">manual__services</span>
+</span><span id="line-4"><span class="w">  </span><span class="nt">task_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">run</span>
+</span><span id="line-5"><span class="w">  </span><span class="nt">programs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">producer</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">consumer</span><span class="p p-Indicator">]</span>
+</span></code></pre></div>
+</div>
+<p>In Python, pass the same keys as the instance’s <code class="docutils literal notranslate"><span class="pre">control</span></code> dictionary. Omit
+<code class="docutils literal notranslate"><span class="pre">task_id</span></code> when the lifecycle uses the DAG ID as its task prefix.</p>
+<p>Run the collector to publish the association. In <strong>Browse → Supervisor Viewer</strong>,
+expand <strong>Process details</strong> and choose <strong>Start</strong>, <strong>Stop</strong>, or <strong>Restart</strong> for a
+listed group or for <strong>All programs</strong>. Confirm the operation. Use an Airflow
+account with edit access to task instances in the selected DAG. Leave a spare
+task slot and pool slot if monitoring is running in that run.</p>
+<p>Open the selected control branch in Airflow to see its result and forwarded
+output. The viewer shows the next collected snapshot after the action. A stop
+records the same persistent stop intent as the native Airflow control task.</p>
+</section>
 <section id="change-the-snapshot-key">
 <h2>Change the snapshot key<a class="headerlink" href="#change-the-snapshot-key" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#change-the-snapshot-key'">¶</a></h2>
 <p>Set <code class="docutils literal notranslate"><span class="pre">variable_key</span></code> on <code class="docutils literal notranslate"><span class="pre">SupervisorViewerConfiguration</span></code> and set
@@ -258,6 +283,7 @@ against the service itself.</p>
 <li><a :data-current="activeSection === '#configure-collection-with-airflow-config'" class="reference internal" href="#configure-collection-with-airflow-config">Configure collection with airflow-config</a></li>
 <li><a :data-current="activeSection === '#authenticate-to-a-private-supervisor-instance'" class="reference internal" href="#authenticate-to-a-private-supervisor-instance">Authenticate to a private Supervisor instance</a></li>
 <li><a :data-current="activeSection === '#link-to-workload-runs-and-logs'" class="reference internal" href="#link-to-workload-runs-and-logs">Link to workload runs and logs</a></li>
+<li><a :data-current="activeSection === '#start-stop-or-restart-programs'" class="reference internal" href="#start-stop-or-restart-programs">Start, stop, or restart programs</a></li>
 <li><a :data-current="activeSection === '#change-the-snapshot-key'" class="reference internal" href="#change-the-snapshot-key">Change the snapshot key</a></li>
 </ul>
 </div>

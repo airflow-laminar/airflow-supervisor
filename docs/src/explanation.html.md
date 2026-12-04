@@ -96,13 +96,13 @@ also permits stop, restart, and daemon-shutdown actions. A runtime test confirme
 that a user named `reader` could invoke process stop after login. There is no
 separate read-only role in the evaluated version. Keeping its existing UI would
 therefore require an additional authorization layer and changes for Airflow
-workload links. The Airflow proof of concept uses a smaller view with no control
-routes instead.
+workload links. The Airflow viewer hands configured commands to the workload
+DAG, so Airflow permissions and task logs apply to each command.
 
 The snapshot is an operations view for users with Airflow website-view access.
-It does not implement per-program visibility rules. Credentials stay in the
-collection configuration; only process observations and links reach the viewer.
-Airflow’s own run/log pages continue to enforce their DAG access rules.
+Credentials stay with the collection and workload tasks. The viewer reads
+process observations, links, and optional Airflow control targets. Airflow
+enforces DAG permissions for run and log pages and for control requests.
 
 This proof of concept does not establish minimum-ready counts, recover failed
 hosts, or coordinate deployments. It also does not infer the latest workload

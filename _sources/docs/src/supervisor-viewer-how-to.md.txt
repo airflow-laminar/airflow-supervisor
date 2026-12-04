@@ -122,6 +122,36 @@ The status collector does not copy process logs into its own task log. Native
 Supervisor logs remain available through the existing Supervisor/Multivisor
 interfaces; their control endpoints are separate from the Airflow viewer.
 
+## Start, stop, or restart programs
+
+Choose an existing run of the Airflow DAG that manages the instance. It must
+have the [per-program control branches](how-to.md#how-to-control-a-program-independently).
+Keep that run ID current if your workload changes runs.
+
+For an instance managed by the task `run` in DAG `services`, add this to the
+instance in your collection configuration:
+
+```yaml
+control:
+  dag_id: services
+  run_id: manual__services
+  task_id: run
+  programs: [producer, consumer]
+```
+
+In Python, pass the same keys as the instance's `control` dictionary. Omit
+`task_id` when the lifecycle uses the DAG ID as its task prefix.
+
+Run the collector to publish the association. In **Browse → Supervisor Viewer**,
+expand **Process details** and choose **Start**, **Stop**, or **Restart** for a
+listed group or for **All programs**. Confirm the operation. Use an Airflow
+account with edit access to task instances in the selected DAG. Leave a spare
+task slot and pool slot if monitoring is running in that run.
+
+Open the selected control branch in Airflow to see its result and forwarded
+output. The viewer shows the next collected snapshot after the action. A stop
+records the same persistent stop intent as the native Airflow control task.
+
 ## Change the snapshot key
 
 Set `variable_key` on `SupervisorViewerConfiguration` and set

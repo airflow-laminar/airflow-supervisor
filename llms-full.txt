@@ -59,7 +59,7 @@ collect program output in task logs and monitor retained services between runs.
 
 Use the [multi-instance viewer tutorial](docs/src/supervisor-viewer-tutorial.html.md)
 to view three instances across two container hosts. For existing deployments,
-[configure a read-only Supervisor view](docs/src/supervisor-viewer-how-to.html.md)
+[configure the Supervisor Viewer](docs/src/supervisor-viewer-how-to.html.md)
 with status timestamps and Airflow run/log links.
 
 Published documentation is available at
@@ -1218,6 +1218,36 @@ The status collector does not copy process logs into its own task log. Native
 Supervisor logs remain available through the existing Supervisor/Multivisor
 interfaces; their control endpoints are separate from the Airflow viewer.
 
+## Start, stop, or restart programs
+
+Choose an existing run of the Airflow DAG that manages the instance. It must
+have the [per-program control branches](how-to.html.md#how-to-control-a-program-independently).
+Keep that run ID current if your workload changes runs.
+
+For an instance managed by the task `run` in DAG `services`, add this to the
+instance in your collection configuration:
+
+```yaml
+control:
+  dag_id: services
+  run_id: manual__services
+  task_id: run
+  programs: [producer, consumer]
+```
+
+In Python, pass the same keys as the instance’s `control` dictionary. Omit
+`task_id` when the lifecycle uses the DAG ID as its task prefix.
+
+Run the collector to publish the association. In **Browse → Supervisor Viewer**,
+expand **Process details** and choose **Start**, **Stop**, or **Restart** for a
+listed group or for **All programs**. Confirm the operation. Use an Airflow
+account with edit access to task instances in the selected DAG. Leave a spare
+task slot and pool slot if monitoring is running in that run.
+
+Open the selected control branch in Airflow to see its result and forwarded
+output. The viewer shows the next collected snapshot after the action. A stop
+records the same persistent stop intent as the native Airflow control task.
+
 ## Change the snapshot key
 
 Set `variable_key` on `SupervisorViewerConfiguration` and set
@@ -1335,13 +1365,13 @@ also permits stop, restart, and daemon-shutdown actions. A runtime test confirme
 that a user named `reader` could invoke process stop after login. There is no
 separate read-only role in the evaluated version. Keeping its existing UI would
 therefore require an additional authorization layer and changes for Airflow
-workload links. The Airflow proof of concept uses a smaller view with no control
-routes instead.
+workload links. The Airflow viewer hands configured commands to the workload
+DAG, so Airflow permissions and task logs apply to each command.
 
 The snapshot is an operations view for users with Airflow website-view access.
-It does not implement per-program visibility rules. Credentials stay in the
-collection configuration; only process observations and links reach the viewer.
-Airflow’s own run/log pages continue to enforce their DAG access rules.
+Credentials stay with the collection and workload tasks. The viewer reads
+process observations, links, and optional Airflow control targets. Airflow
+enforces DAG permissions for run and log pages and for control requests.
 
 This proof of concept does not establish minimum-ready counts, recover failed
 hosts, or coordinate deployments. It also does not infer the latest workload
@@ -1364,7 +1394,8 @@ and host identity can replace these manual associations in the fleet roadmap.
 | `max_age`      | `120` seconds                  | Positive maximum age of the last probe before the UI marks an instance stale. |
 
 Each `SupervisorViewerInstance` contains `cfg` (a local or SSH Supervisor
-configuration), optional HTTP(S) `run_url`, and optional HTTP(S) `log_url`.
+configuration), optional HTTP(S) `run_url`, `log_url` and `web_url`, and optional
+`credentials_variable` and `control` fields.
 `program={}` is valid when only endpoint settings are supplied. Collection reads
 all processes, including event listeners, regardless of configured program names.
 
@@ -1384,8 +1415,24 @@ Supervisor configurations are not stored in the snapshot.
 
 The viewer reads the Variable selected by `AIRFLOW_SUPERVISOR_SNAPSHOT_KEY`
 (default `airflow-supervisor:instances`). It refreshes every 30 seconds and never
-initiates XML-RPC calls. Its only application route is GET
-`/airflow-supervisor/`; it provides no process-control endpoints.
+initiates XML-RPC calls.
+
+`SupervisorViewerControl` enables controls on one instance:
+
+| Field      | Default    | Meaning                                                                                         |
+|------------|------------|-------------------------------------------------------------------------------------------------|
+| `dag_id`   | Required   | Airflow DAG that owns the lifecycle.                                                            |
+| `run_id`   | Required   | Existing run that contains the control branches.                                                |
+| `task_id`  | DAG ID     | Lifecycle task prefix, such as an `airflow-config` task key.                                    |
+| `programs` | Empty list | Supervisor groups offered as individual controls. All-program actions use the entire lifecycle. |
+
+POST `/airflow-supervisor/control/{dag_id}` requires access to the Airflow
+website and edit access to the DAG’s task instances. It queues the selected
+start, stop, or restart branch by marking its guard successful and clearing
+only its operation tasks. Accepted operations produce a `supervisor_control`
+event in the Airflow audit log. The scheduler executes the tasks and the
+collector updates the displayed status. The viewer accepts one operation at a
+time per configured lifecycle run.
 
 | Display state   | Meaning                                                                                                    |
 |-----------------|------------------------------------------------------------------------------------------------------------|
@@ -1394,8 +1441,8 @@ initiates XML-RPC calls. Its only application route is GET
 | `STALE`         | The latest probe is older than `max_age`, regardless of its previous result.                               |
 
 Reachability is separate from individual process state and application readiness.
-A reachable instance can contain stopped or failed processes. The viewer does
-not evaluate replica availability or restart programs.
+A reachable instance can contain stopped or failed processes. The viewer reports
+process state and reachability.
 
 ## Typed subtask overrides
 
