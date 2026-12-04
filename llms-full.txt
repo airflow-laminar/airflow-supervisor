@@ -1168,6 +1168,30 @@ collect:
 Load the configuration through the usual `airflow-config` loader and register
 its DAGs. Inline and YAML definitions use the same collector and snapshot.
 
+## Authenticate to a private Supervisor instance
+
+Create an Airflow Variable with a JSON object containing a `username` and
+`password`. Reference the Variable key on the instance:
+
+```yaml
+instances:
+  worker-b/main:
+    cfg:
+      host: worker-b
+      port: "*:9001"
+      protocol: https
+      program: {}
+    credentials_variable: supervisor-worker-b
+```
+
+In Python, set
+`inventory.instances["worker-b/main"].credentials_variable = "supervisor-worker-b"`.
+The collection task reads the Variable on the worker and uses it in place of
+the instance’s inline credentials. You can serve the Variable from your
+configured Airflow secrets backend. The snapshot and viewer receive only the
+observation. A missing or invalid Variable shows a collection error for that
+instance.
+
 ## Link to workload runs and logs
 
 Set `run_url` and `log_url` on an instance when its Airflow association is known:
@@ -1182,6 +1206,11 @@ grid query parameters; Airflow 3 uses run/task paths. The viewer preserves these
 URLs and does not guess a run or select the latest run automatically. Update
 them when the associated run changes. Missing associations display
 `No Airflow links configured`.
+
+Set `web_url` when operators have a browser-accessible Supervisor page.
+Use its browser-facing URL, without embedded credentials. The **Supervisor**
+link uses that URL, and the browser authenticates to Supervisor separately
+from the collector.
 
 Enable log forwarding on the workload lifecycle or run a
 [retained-service health task](observability.html.md). Link to that task’s log.
@@ -1199,7 +1228,12 @@ Open `/airflow-supervisor/` using an Airflow account with website-view access.
 The page shows the configured snapshot as one operations view; Airflow enforces
 its normal DAG permissions when a run/log link is opened. Set a collection
 interval shorter than `max_age` so delayed or stopped collection becomes visible
-as `STALE`.
+as `STALE`. Each row shows how many observed processes are running and names
+the other states. Expand **Process details** for each process’s state, PID,
+exit status, spawn error, and the last collection timestamps. Unreachable
+or stale instances label process counts as last observed. The counts show
+Supervisor process state. To verify application readiness, use a check
+against the service itself.
 
 <!-- docs/src/explanation.html.md -->
 

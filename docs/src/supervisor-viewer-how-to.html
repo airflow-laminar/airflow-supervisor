@@ -190,6 +190,28 @@ The collection task is an ordinary <code class="docutils literal notranslate"><s
 <p>Load the configuration through the usual <code class="docutils literal notranslate"><span class="pre">airflow-config</span></code> loader and register
 its DAGs. Inline and YAML definitions use the same collector and snapshot.</p>
 </section>
+<section id="authenticate-to-a-private-supervisor-instance">
+<h2>Authenticate to a private Supervisor instance<a class="headerlink" href="#authenticate-to-a-private-supervisor-instance" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#authenticate-to-a-private-supervisor-instance'">¶</a></h2>
+<p>Create an Airflow Variable with a JSON object containing a <code class="docutils literal notranslate"><span class="pre">username</span></code> and
+<code class="docutils literal notranslate"><span class="pre">password</span></code>. Reference the Variable key on the instance:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="nt">instances</span><span class="p">:</span>
+</span><span id="line-2"><span class="w">  </span><span class="nt">worker-b/main</span><span class="p">:</span>
+</span><span id="line-3"><span class="w">    </span><span class="nt">cfg</span><span class="p">:</span>
+</span><span id="line-4"><span class="w">      </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">worker-b</span>
+</span><span id="line-5"><span class="w">      </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="s">"*:9001"</span>
+</span><span id="line-6"><span class="w">      </span><span class="nt">protocol</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https</span>
+</span><span id="line-7"><span class="w">      </span><span class="nt">program</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
+</span><span id="line-8"><span class="w">    </span><span class="nt">credentials_variable</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">supervisor-worker-b</span>
+</span></code></pre></div>
+</div>
+<p>In Python, set
+<code class="docutils literal notranslate"><span class="pre">inventory.instances["worker-b/main"].credentials_variable</span> <span class="pre">=</span> <span class="pre">"supervisor-worker-b"</span></code>.
+The collection task reads the Variable on the worker and uses it in place of
+the instance’s inline credentials. You can serve the Variable from your
+configured Airflow secrets backend. The snapshot and viewer receive only the
+observation. A missing or invalid Variable shows a collection error for that
+instance.</p>
+</section>
 <section id="link-to-workload-runs-and-logs">
 <h2>Link to workload runs and logs<a class="headerlink" href="#link-to-workload-runs-and-logs" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#link-to-workload-runs-and-logs'">¶</a></h2>
 <p>Set <code class="docutils literal notranslate"><span class="pre">run_url</span></code> and <code class="docutils literal notranslate"><span class="pre">log_url</span></code> on an instance when its Airflow association is known:</p>
@@ -202,6 +224,10 @@ grid query parameters; Airflow 3 uses run/task paths. The viewer preserves these
 URLs and does not guess a run or select the latest run automatically. Update
 them when the associated run changes. Missing associations display
 <code class="docutils literal notranslate"><span class="pre">No</span> <span class="pre">Airflow</span> <span class="pre">links</span> <span class="pre">configured</span></code>.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">web_url</span></code> when operators have a browser-accessible Supervisor page.
+Use its browser-facing URL, without embedded credentials. The <strong>Supervisor</strong>
+link uses that URL, and the browser authenticates to Supervisor separately
+from the collector.</p>
 <p>Enable log forwarding on the workload lifecycle or run a
 <a class="reference internal" href="observability.html"><span class="std std-doc">retained-service health task</span></a>. Link to that task’s log.
 The status collector does not copy process logs into its own task log. Native
@@ -217,7 +243,12 @@ API server. Restart the server after changing its environment.</p>
 The page shows the configured snapshot as one operations view; Airflow enforces
 its normal DAG permissions when a run/log link is opened. Set a collection
 interval shorter than <code class="docutils literal notranslate"><span class="pre">max_age</span></code> so delayed or stopped collection becomes visible
-as <code class="docutils literal notranslate"><span class="pre">STALE</span></code>.</p>
+as <code class="docutils literal notranslate"><span class="pre">STALE</span></code>. Each row shows how many observed processes are running and names
+the other states. Expand <strong>Process details</strong> for each process’s state, PID,
+exit status, spawn error, and the last collection timestamps. Unreachable
+or stale instances label process counts as last observed. The counts show
+Supervisor process state. To verify application readiness, use a check
+against the service itself.</p>
 </section>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
@@ -225,6 +256,7 @@ as <code class="docutils literal notranslate"><span class="pre">STALE</span></co
 <ul>
 <li><a :data-current="activeSection === '#configure-a-collection-dag-in-python'" class="reference internal" href="#configure-a-collection-dag-in-python">Configure a collection DAG in Python</a></li>
 <li><a :data-current="activeSection === '#configure-collection-with-airflow-config'" class="reference internal" href="#configure-collection-with-airflow-config">Configure collection with airflow-config</a></li>
+<li><a :data-current="activeSection === '#authenticate-to-a-private-supervisor-instance'" class="reference internal" href="#authenticate-to-a-private-supervisor-instance">Authenticate to a private Supervisor instance</a></li>
 <li><a :data-current="activeSection === '#link-to-workload-runs-and-logs'" class="reference internal" href="#link-to-workload-runs-and-logs">Link to workload runs and logs</a></li>
 <li><a :data-current="activeSection === '#change-the-snapshot-key'" class="reference internal" href="#change-the-snapshot-key">Change the snapshot key</a></li>
 </ul>
