@@ -237,10 +237,11 @@ def test_retrigger_conf_renders_program_state_and_log_cursors(lifecycle):
         (supervisor.check_programs.task_id, "supervisor_log_offsets"): {"offsets": {"C:C:stdout": 42}},
     }
     ctx = context(supervisor, values=values)
+    check = supervisor.check_programs.task_id
     for trigger in (supervisor.check_programs.retrigger_pass, supervisor.check_programs.retrigger_fail):
         trigger.render_template_fields(ctx)
-        assert json.loads(trigger.conf["supervisor_program_state"])["C"]["failures"] == 2
-        assert json.loads(trigger.conf["supervisor_log_offsets"])["offsets"]["C:C:stdout"] == 42
+        assert json.loads(trigger.conf[f"{check}-supervisor_program_state"])["C"]["failures"] == 2
+        assert json.loads(trigger.conf[f"{check}-supervisor_log_offsets"])["offsets"]["C:C:stdout"] == 42
 
 
 def test_monitor_resumes_most_advanced_startup_log_cursors(lifecycle):

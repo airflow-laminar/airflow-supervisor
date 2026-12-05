@@ -63,10 +63,11 @@ def _failure_details(infos):
 
 
 class _LogForwarder:
-    def __init__(self, cfg, client, task_ids=()):
+    def __init__(self, cfg, client, task_ids=(), conf_key=_LOG_OFFSETS):
         self.cfg = cfg
         self.client = client
         self.task_ids = task_ids
+        self.conf_key = conf_key
         self.offsets = {}
         self.pending = {}
         self.warned = set()
@@ -79,8 +80,9 @@ class _LogForwarder:
         ti = context.get("task_instance") or context.get("ti")
         if ti is None:
             return
-        dag_run = context.get("dag_run")
-        inherited = (getattr(dag_run, "conf", None) or {}).get(_LOG_OFFSETS)
+        conf = getattr(context.get("dag_run"), "conf", None) or {}
+        # Runs queued by earlier releases carry the unprefixed key.
+        inherited = conf.get(self.conf_key, conf.get(_LOG_OFFSETS))
         if isinstance(inherited, str):
             inherited = loads(inherited)
         if isinstance(inherited, dict):
