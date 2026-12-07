@@ -64,7 +64,8 @@ class ProgramLifecycle:
 
     def _load(self, program, context):
         conf = context["dag_run"].conf or {}
-        inherited = conf.get(_STATE, {})
+        # Runs queued by earlier releases carry the unprefixed key.
+        inherited = conf.get(f"{self.supervisor.check_programs.task_id}-{_STATE}", conf.get(_STATE, {}))
         if isinstance(inherited, str):
             inherited = json.loads(inherited)
         state = inherited.get(program, {}).copy()
@@ -221,7 +222,7 @@ class ProgramLifecycle:
         owner._check_programs = owner.get_step_operator("check-programs")
         owner.check_programs.trigger_rule = "all_done"
         for trigger in (owner.check_programs.retrigger_pass, owner.check_programs.retrigger_fail):
-            trigger.conf[_STATE] = (
+            trigger.conf[f"{owner.check_programs.task_id}-{_STATE}"] = (
                 "{{ (ti.xcom_pull(task_ids='"
                 + owner.check_programs.task_id
                 + "', key='"

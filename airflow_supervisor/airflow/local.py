@@ -18,7 +18,7 @@ from supervisor_pydantic.convenience import (
 from airflow_supervisor.config import SupervisorAirflowConfiguration
 from airflow_supervisor.config.subtasks import SupervisorSubtasks
 
-from .observability import _RPC_ERRORS, _failure_details, _LogForwarder, _publish_status
+from .observability import _LOG_OFFSETS, _RPC_ERRORS, _failure_details, _LogForwarder, _publish_status
 
 if TYPE_CHECKING:
     from airflow.models.baseoperator import BaseOperator as Operator
@@ -28,6 +28,33 @@ if TYPE_CHECKING:
 __all__ = ("Supervisor",)
 
 _log = getLogger(__name__)
+# One id per source run, so supervisors sharing a DAG queue a single next run.
+_RETRIGGER_RUN_ID = "retrigger__{{ dag_run.start_date.isoformat() }}"
+
+
+def _share_retriggers(dag):
+    """Make every health check in ``dag`` retrigger the same next run, carrying all of their conf."""
+    from airflow_ha import HighAvailabilityOperator
+
+    checks = [
+        task
+        for task in dag.tasks
+        if isinstance(task, HighAvailabilityOperator)
+        and isinstance(task.retrigger_pass.conf, dict)
+        and isinstance(task.retrigger_fail.conf, dict)
+    ]
+    conf = {
+        key: value
+        for check in checks
+        for trigger in (check.retrigger_pass, check.retrigger_fail)
+        for key, value in trigger.conf.items()
+    }
+    for check in checks:
+        for trigger in (check.retrigger_pass, check.retrigger_fail):
+            trigger.conf.update(conf)
+            trigger.trigger_run_id = _RETRIGGER_RUN_ID
+        # A failed check still fails its run when a peer already queued the next one.
+        check.retrigger_pass.skip_when_already_exists = True
 
 
 class Supervisor:
@@ -78,6 +105,7 @@ class Supervisor:
                 f"{self._task_id}-start-programs",
                 f"{self._task_id}-restart-programs",
             ),
+            f"{self._task_id}-check-programs-{_LOG_OFFSETS}",
         )
 
         # store dag
@@ -97,6 +125,7 @@ class Supervisor:
 
                 apply_subtasks(self, subtasks, existing_tasks)
             _add_supervisor_controls(self)
+            _share_retriggers(self._dag)
             return
 
         # initialize tasks
@@ -145,6 +174,7 @@ class Supervisor:
             if task.task_id not in existing_tasks:
                 for name, callback in self._callbacks.items():
                     setattr(task, name, callback)
+        _share_retriggers(self._dag)
 
     def setup_dag(self):
         # override dag kwargs that dont make sense
@@ -382,7 +412,7 @@ class Supervisor:
             _log.info(f"Creating HighAvailabilityOperator for {step} with args: {ha_operator_args}")
             operator = HighAvailabilityOperator(**ha_operator_args)
             for trigger in (operator.retrigger_pass, operator.retrigger_fail):
-                trigger.conf["supervisor_log_offsets"] = (
+                trigger.conf[f"{operator.task_id}-{_LOG_OFFSETS}"] = (
                     "{{ (ti.xcom_pull(task_ids='"
                     + operator.task_id
                     + "', key='supervisor_log_offsets') or {}) | tojson }}"
