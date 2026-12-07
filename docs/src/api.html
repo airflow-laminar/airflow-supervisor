@@ -366,6 +366,13 @@ The grouped lifecycle retains its existing force-kill branch.</p>
 and manual-control revisions in monitoring XCom and retrigger configuration.
 <code class="docutils literal notranslate"><span class="pre">airflow-supervisor:&lt;task_id&gt;:&lt;program&gt;:control</span></code> Variables retain explicit start/stop
 intent. Airflow 3 tasks use the Task SDK Variable interface.</p>
+<p>Retrigger configuration keys are prefixed with the check task ID, such as
+<code class="docutils literal notranslate"><span class="pre">&lt;task_id&gt;-check-programs-supervisor_program_state</span></code>. Every health check in a
+DAG retriggers the same <code class="docutils literal notranslate"><span class="pre">retrigger__&lt;run</span> <span class="pre">start</span> <span class="pre">date&gt;</span></code> run, whose configuration
+carries each lifecycle’s retrigger count, program state, and log cursors. A DAG
+holding several lifecycles therefore queues one next run per run. A passing
+check skips its retrigger when another check has already queued that run; a
+failing check fails.</p>
 </section>
 <section id="lifecycle-classes-and-task-models">
 <h2>Lifecycle classes and task models<a class="headerlink" href="#lifecycle-classes-and-task-models" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#lifecycle-classes-and-task-models'">¶</a></h2>

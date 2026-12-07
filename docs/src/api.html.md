@@ -160,6 +160,14 @@ and manual-control revisions in monitoring XCom and retrigger configuration.
 `airflow-supervisor:<task_id>:<program>:control` Variables retain explicit start/stop
 intent. Airflow 3 tasks use the Task SDK Variable interface.
 
+Retrigger configuration keys are prefixed with the check task ID, such as
+`<task_id>-check-programs-supervisor_program_state`. Every health check in a
+DAG retriggers the same `retrigger__<run start date>` run, whose configuration
+carries each lifecycle’s retrigger count, program state, and log cursors. A DAG
+holding several lifecycles therefore queues one next run per run. A passing
+check skips its retrigger when another check has already queued that run; a
+failing check fails.
+
 ## Lifecycle classes and task models
 
 All names below are exported from `airflow_supervisor`.
