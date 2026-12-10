@@ -37,12 +37,12 @@ initiates XML-RPC calls.
 
 `SupervisorViewerControl` enables controls on one instance:
 
-| Field      | Default    | Meaning                                                                                         |
-|------------|------------|-------------------------------------------------------------------------------------------------|
-| `dag_id`   | Required   | Airflow DAG that owns the lifecycle.                                                            |
-| `run_id`   | Required   | Existing run that contains the control branches.                                                |
-| `task_id`  | DAG ID     | Lifecycle task prefix, such as an `airflow-config` task key.                                    |
-| `programs` | Empty list | Supervisor groups offered as individual controls. All-program actions use the entire lifecycle. |
+| Field      | Default    | Meaning                                                                                                     |
+|------------|------------|-------------------------------------------------------------------------------------------------------------|
+| `dag_id`   | Required   | Airflow DAG that owns the lifecycle.                                                                        |
+| `run_id`   | Latest run | Existing run that contains the control branches. Omit to use the latest running, successful, or failed run. |
+| `task_id`  | DAG ID     | Lifecycle task prefix, such as an `airflow-config` task key.                                                |
+| `programs` | Empty list | Supervisor groups offered as individual controls. All-program actions use the entire lifecycle.             |
 
 POST `/airflow-supervisor/control/{dag_id}` requires access to the Airflow
 website and edit access to the DAG’s task instances. It queues the selected
