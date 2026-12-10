@@ -351,6 +351,7 @@ def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
     }
     with patch.object(plugin, "load_snapshot", return_value=None) as load:
         if _airflow_3():
+            from fastapi.params import Depends
             from fastapi.testclient import TestClient
 
             api_app = plugin.app
@@ -360,7 +361,9 @@ def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
             headers = {"Origin": "http://testserver"}
             assert client.post(path, json=payload, headers=headers).status_code == 401
             load.assert_not_called()
-            dependency = api_app.router.dependencies[0].dependency
+            route_dependency = api_app.router.dependencies[0]
+            assert isinstance(route_dependency, Depends)
+            dependency = route_dependency.dependency
             assert dependency is not None
             api_app.dependency_overrides[dependency] = lambda: None
             try:
@@ -480,3 +483,56 @@ def test_queue_control_clears_only_the_selected_branch(has_airflow):
         guard.set_state.assert_called_once_with(TaskInstanceState.SUCCESS, session=session)
         clear.assert_called_once_with([stop], session=session)
         assert audit.call_args.kwargs["owner"] == "42"
+
+
+def test_controls_without_run_id_follow_the_latest_run(has_airflow):
+    from contextlib import nullcontext
+
+    from airflow.utils.state import DagRunState, TaskInstanceState
+
+    from airflow_supervisor.ui import control
+
+    now = datetime.now(UTC)
+    snapshot = SupervisorSnapshot(
+        collected_at=now,
+        max_age=120,
+        instances=[
+            InstanceObservation(
+                instance_id="worker",
+                host="host-a",
+                port=9001,
+                attempted_at=now,
+                control={"dag_id": "service", "programs": ["worker"]},
+            ),
+            InstanceObservation(
+                instance_id="idle", host="host-b", port=9001, attempted_at=now, control={"dag_id": "idle"}
+            ),
+        ],
+    )
+    latest = {"service": "scheduled__today", "idle": None}
+    skipped = TaskInstanceState.SKIPPED
+    guard = Mock(task_id="service-control-stop-worker.trigger", state=skipped)
+    stop = Mock(task_id="service-control-stop-worker.stop", state=skipped)
+    session = Mock()
+    session.scalar.return_value = Mock(state=DagRunState.RUNNING)
+    session.get.return_value = Mock(is_paused=False, get_is_active=Mock(return_value=True))
+    session.scalars.return_value = [guard, stop]
+    with (
+        patch.object(control, "create_session", return_value=nullcontext(session)),
+        patch.object(control, "_latest_run_id", side_effect=lambda _, dag_id: latest[dag_id]),
+        patch.object(control, "clear_task_instances") as clear,
+        patch.object(control, "Log"),
+    ):
+        resolved = control.resolve_control_runs(snapshot)
+        assert [value.control and value.control.run_id for value in resolved.instances] == ["scheduled__today", None]
+        assert [value.control and value.control.run_id for value in snapshot.instances] == [None, None]
+        assert 'data-run-id="scheduled__today"' in render_viewer(resolved)
+
+        operation = control.ControlRequest(
+            instance_id="worker", run_id="scheduled__yesterday", action="stop", program="worker"
+        )
+        assert control.queue_control(snapshot, "service", operation, "42", "Operator")[0] == 409
+        clear.assert_not_called()
+        current = operation.model_copy(update={"run_id": "scheduled__today"})
+        assert control.queue_control(snapshot, "service", current, "42", "Operator")[0] == 202
+        clear.assert_called_once_with([stop], session=session)

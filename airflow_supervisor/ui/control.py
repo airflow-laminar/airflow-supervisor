@@ -18,6 +18,34 @@ class ControlRequest(BaseModel):
     program: str | None = None
 
 
+_CONTROL_RUN_STATES = (DagRunState.RUNNING, DagRunState.SUCCESS, DagRunState.FAILED)
+_RUN_CHANGED = "The configured control run changed. Refresh the Viewer and retry."
+
+
+def _latest_run_id(session, dag_id):
+    return session.scalar(
+        select(DagRun.run_id)
+        .where(DagRun.dag_id == dag_id, DagRun.state.in_(_CONTROL_RUN_STATES))
+        .order_by(DagRun.id.desc())
+        .limit(1)
+    )
+
+
+def resolve_control_runs(snapshot):
+    """Target the latest controllable DAG run for controls configured without a run_id."""
+    if snapshot is None or not any(i.control and i.control.run_id is None for i in snapshot.instances):
+        return snapshot
+    instances = []
+    with create_session() as session:
+        for instance in snapshot.instances:
+            if instance.control and instance.control.run_id is None:
+                run_id = _latest_run_id(session, instance.control.dag_id)
+                control = instance.control.model_copy(update={"run_id": run_id}) if run_id else None
+                instance = instance.model_copy(update={"control": control})
+            instances.append(instance)
+    return snapshot.model_copy(update={"instances": instances})
+
+
 def queue_control(snapshot, dag_id, request: ControlRequest, owner, owner_display_name):
     """Queue an existing control branch in one database transaction."""
     target = (
@@ -35,15 +63,17 @@ def queue_control(snapshot, dag_id, request: ControlRequest, owner, owner_displa
     ):
         return 404, "Supervisor control is not configured for this target."
 
-    if (request.run_id, request.task_id) != (target.run_id, target.task_id):
-        return 409, "The configured control run changed. Refresh the Viewer and retry."
+    if request.task_id != target.task_id or target.run_id not in (None, request.run_id):
+        return 409, _RUN_CHANGED
 
     prefix = f"{target.task_id or dag_id}-control-"
     branch = f"{prefix}{request.action}-{request.program or 'programs'}"
     guard_id = f"{branch}.trigger"
     with create_session() as session:
+        if target.run_id is None and _latest_run_id(session, dag_id) != request.run_id:
+            return 409, _RUN_CHANGED
         run = session.scalar(
-            select(DagRun).where(DagRun.dag_id == dag_id, DagRun.run_id == target.run_id).with_for_update()
+            select(DagRun).where(DagRun.dag_id == dag_id, DagRun.run_id == request.run_id).with_for_update()
         )
         dag = session.get(DagModel, dag_id)
         if run is None or dag is None:
@@ -64,7 +94,7 @@ def queue_control(snapshot, dag_id, request: ControlRequest, owner, owner_displa
             session.scalars(
                 select(TaskInstance).where(
                     TaskInstance.dag_id == dag_id,
-                    TaskInstance.run_id == target.run_id,
+                    TaskInstance.run_id == request.run_id,
                     TaskInstance.task_id.startswith(prefix, autoescape=True),
                     TaskInstance.map_index == -1,
                 )

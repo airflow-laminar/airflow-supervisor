@@ -3,7 +3,7 @@ from typing import Annotated
 from airflow.plugins_manager import AirflowPlugin
 from airflow_pydantic.migration import _airflow_3
 
-from .control import ControlRequest, queue_control
+from .control import ControlRequest, queue_control, resolve_control_runs
 from .viewer import load_snapshot, render_viewer
 
 if _airflow_3():
@@ -22,7 +22,7 @@ if _airflow_3():
 
     @app.get("/", response_class=HTMLResponse)
     def home():
-        return HTMLResponse(render_viewer(load_snapshot()), headers={"Cache-Control": "no-store"})
+        return HTMLResponse(render_viewer(resolve_control_runs(load_snapshot())), headers={"Cache-Control": "no-store"})
 
     @app.post(
         "/control/{dag_id}",
@@ -61,7 +61,7 @@ else:
     @bp.route("/")
     @has_access_view()
     def home():
-        snapshot = load_snapshot()
+        snapshot = resolve_control_runs(load_snapshot())
         token = generate_csrf() if snapshot and any(instance.control for instance in snapshot.instances) else None
         response = make_response(render_viewer(snapshot, csrf_token=token))
         response.headers["Cache-Control"] = "no-store"

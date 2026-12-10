@@ -124,9 +124,10 @@ interfaces; their control endpoints are separate from the Airflow viewer.
 
 ## Start, stop, or restart programs
 
-Choose an existing run of the Airflow DAG that manages the instance. It must
-have the [per-program control branches](how-to.md#how-to-control-a-program-independently).
-Keep that run ID current if your workload changes runs.
+The Airflow DAG that manages the instance must have the
+[per-program control branches](how-to.md#how-to-control-a-program-independently).
+Controls use the DAG's latest running, successful, or failed run. Set `run_id`
+to target one run instead.
 
 For an instance managed by the task `run` in DAG `services`, add this to the
 instance in your collection configuration:
@@ -134,7 +135,6 @@ instance in your collection configuration:
 ```yaml
 control:
   dag_id: services
-  run_id: manual__services
   task_id: run
   programs: [producer, consumer]
 ```
