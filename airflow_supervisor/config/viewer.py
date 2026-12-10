@@ -11,7 +11,7 @@ __all__ = ("SupervisorViewerConfiguration", "SupervisorViewerControl", "Supervis
 
 class SupervisorViewerControl(BaseModel):
     dag_id: str = Field(pattern=r"^[\w.-]+$")
-    run_id: str = Field(min_length=1)
+    run_id: str | None = Field(default=None, min_length=1)
     task_id: str | None = None
     programs: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
 
