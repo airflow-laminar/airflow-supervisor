@@ -351,6 +351,7 @@ def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
     }
     with patch.object(plugin, "load_snapshot", return_value=None) as load:
         if _airflow_3():
+            from fastapi.params import Depends
             from fastapi.testclient import TestClient
 
             api_app = plugin.app
@@ -360,7 +361,9 @@ def test_airflow_view_requires_authentication_and_dag_edit_access(has_airflow):
             headers = {"Origin": "http://testserver"}
             assert client.post(path, json=payload, headers=headers).status_code == 401
             load.assert_not_called()
-            dependency = api_app.router.dependencies[0].dependency
+            route_dependency = api_app.router.dependencies[0]
+            assert isinstance(route_dependency, Depends)
+            dependency = route_dependency.dependency
             assert dependency is not None
             api_app.dependency_overrides[dependency] = lambda: None
             try:
