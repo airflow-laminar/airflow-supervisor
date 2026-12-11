@@ -72,7 +72,7 @@ class TI:
         self.values = {}
 
     def xcom_pull(self, **kwargs):
-        return [self.values.get(kwargs["key"])]
+        return self.values.get(kwargs["key"])
 
     def xcom_push(self, key, value):
         self.values[key] = value
@@ -141,6 +141,25 @@ def test_retry_or_next_health_run_resumes_from_last_complete_line(tmp_path, capl
     _LogForwarder(cfg, value).forward([info()], {"ti": ti}, flush=True)
     assert sum(" stdout] first" in record.getMessage() for record in caplog.records) == 1
     assert " stdout] partial line" in caplog.text
+
+
+class RecordingTI(TI):
+    def __init__(self):
+        super().__init__()
+        self.pulls = []
+
+    def xcom_pull(self, **kwargs):
+        self.pulls.append(kwargs)
+        return super().xcom_pull(**kwargs)
+
+
+@pytest.mark.parametrize("task_ids, prior", [((), True), (("check", "start"), False)])
+def test_log_offsets_are_read_as_one_value_per_task(tmp_path, task_ids, prior):
+    cfg, value = setup(tmp_path)
+    ti = RecordingTI()
+    _LogForwarder(cfg, value, task_ids).forward([info()], {"ti": ti})
+    assert [pull["task_ids"] for pull in ti.pulls] == ["health", *task_ids]
+    assert all(pull["map_indexes"] == -1 and pull["include_prior_dates"] is prior for pull in ti.pulls)
 
 
 def test_retrigger_resumes_logs_from_inherited_cursor(tmp_path, caplog):

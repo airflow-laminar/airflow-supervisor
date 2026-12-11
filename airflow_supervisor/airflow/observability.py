@@ -87,12 +87,15 @@ class _LogForwarder:
             inherited = loads(inherited)
         if isinstance(inherited, dict):
             self.offsets = inherited.get("offsets", {}).copy()
-        ids = [ti.task_id, *self.task_ids]
-        values = _xcom_pull(ti, key=_LOG_OFFSETS, task_ids=ids, include_prior_dates=True)
-        if isinstance(values, dict):
-            values = [values]
+        # One value per task. The supervisor's own tasks read the current run, because retriggers pass earlier
+        # offsets in dag_run.conf; a standalone health check reads its latest earlier value. Without map_indexes,
+        # include_prior_dates returns the key from every earlier run, which grows with each retrigger.
+        values = [
+            _xcom_pull(ti, key=_LOG_OFFSETS, task_ids=task_id, map_indexes=-1, include_prior_dates=not self.task_ids)
+            for task_id in (ti.task_id, *self.task_ids)
+        ]
         current_run = context.get("run_id") or ti.run_id
-        for value in values or []:
+        for value in values:
             if isinstance(value, dict) and (not self.task_ids or value.get("run_id") == current_run):
                 for key, offset in value.get("offsets", {}).items():
                     self.offsets[key] = max(self.offsets.get(key, 0), offset)
