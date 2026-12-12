@@ -386,6 +386,26 @@ In Python, set `check_interval=timedelta(seconds=10)`,
 [timing reference](api.html.md#monitoring-and-lifecycle-fields) for defaults and
 reference dates.
 
+## How to stop alerting during crash loops and reboots
+
+Stop a retrigger chain after repeated failures, and ignore failures while the
+host is in a planned downtime window:
+
+```yaml
+maxfailures: 3
+failurewindow: 01:00:00
+downtime:
+  - cron: "5 5 * * 6"
+    duration: 00:30:00
+    timezone: America/New_York
+```
+
+After three failed checks within an hour, the lifecycle follows its stop branch
+and fails once instead of retriggering. Failed runs during a downtime window still
+retrigger, but they are not counted and airflow-priority does not alert for them.
+Hosts from `airflow-balancer` bring their own `downtime`, so SSH jobs placed with a
+host query need only the limits.
+
 ## How to choose lifecycle defaults
 
 Use a preset when several jobs need the same monitoring and cleanup settings:
@@ -1669,6 +1689,9 @@ branch, as described above.
 | `runtime`              | `None`              | Monitoring end condition relative to `reference_date`.                                                 |
 | `endtime`              | `None`              | Time-of-day end condition passed to `airflow-ha`.                                                      |
 | `maxretrigger`         | `None`              | Retrigger limit passed to `airflow-ha`.                                                                |
+| `maxfailures`          | `None`              | Stops retriggering after this many failed checks within `failurewindow`.                               |
+| `failurewindow`        | `None`              | Age limit for failures counted by `maxfailures`; `None` counts the whole retrigger chain.              |
+| `downtime`             | `[]`                | `airflow-pydantic` `Downtime` windows; failures during them are not counted and do not alert.          |
 | `reference_date`       | `data_interval_end` | Reference for end conditions; also accepts `start_date` or `logical_date`.                             |
 | `pool`                 | `None`              | Airflow pool name or `airflow-pydantic` `Pool`.                                                        |
 | `stop_on_exit`         | `True`              | Enables program stop on the success path.                                                              |
@@ -1678,8 +1701,10 @@ branch, as described above.
 
 Duration fields accept Python `timedelta` values or numeric seconds and duration
 strings in YAML. These fields are passed to `HighAvailabilityOperator` as
-`poke_interval`, `timeout`, `runtime`, `endtime`, `maxretrigger`, and
-`reference_date`. The sensor uses `mode="poke"`.
+`poke_interval`, `timeout`, `runtime`, `endtime`, `maxretrigger`,
+`reference_date`, `maxfailures`, `failurewindow`, and `downtime`. The sensor uses
+`mode="poke"`. `SupervisorSSH` adds the balancer host’s `downtime` windows to the
+configuration’s.
 
 ### SSH fields
 
@@ -1860,6 +1885,18 @@ End time of Supervisor job
 #### *field* maxretrigger *: int | None* *= None*
 
 Max number of retriggers of Supervisor job (e.g. max number of checks separated by check_interval)
+
+#### *field* maxfailures *: int | None* *= None*
+
+Stop retriggering after this many failed checks within failurewindow
+
+#### *field* failurewindow *: timedelta | None* *= None*
+
+Only failed checks this recent count toward maxfailures; unset counts the whole retrigger chain
+
+#### *field* downtime *: list[Downtime]* *[Optional]*
+
+Windows when the host is expected to be down; failures then neither count nor alert. Balancer host windows are added
 
 #### *field* reference_date *: Literal['start_date', 'logical_date', 'data_interval_end']* *= 'data_interval_end'*
 

@@ -23,9 +23,9 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#030711" />
   
-  <title>airflow_supervisor.config.supervisor | airflow-supervisor v1.13.7</title>
-  <meta property="og:title" content="airflow_supervisor.config.supervisor | airflow-supervisor v1.13.7" />
-  <meta name="twitter:title" content="airflow_supervisor.config.supervisor | airflow-supervisor v1.13.7" />
+  <title>airflow_supervisor.config.supervisor | airflow-supervisor v1.14.0</title>
+  <meta property="og:title" content="airflow_supervisor.config.supervisor | airflow-supervisor v1.14.0" />
+  <meta name="twitter:title" content="airflow_supervisor.config.supervisor | airflow-supervisor v1.14.0" />
   <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
   <link rel="stylesheet" type="text/css" href="../../../_static/theme.css?v=009055c6" />
   <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
@@ -50,7 +50,7 @@
       Skip to content
     </a><header class="sticky top-0 z-40 w-full border-b shadow-xs border-border bg-background/90 backdrop-blur"><div class="container flex items-center h-14">
     <div class="hidden mr-4 md:flex">
-      <a href="../../../index.html" class="flex items-center mr-6"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.13.7</code></span>
+      <a href="../../../index.html" class="flex items-center mr-6"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.14.0</code></span>
       </a></div><button
       class="inline-flex items-center justify-center h-10 px-0 py-2 mr-2 text-base font-medium transition-colors rounded-md hover:text-accent-foreground hover:bg-transparent md:hidden"
       type="button" @click="showSidebar = true">
@@ -106,7 +106,7 @@
   class="fixed inset-y-0 left-0 md:top-14 z-50 md:z-30 bg-background md:bg-transparent transition-all duration-100 -translate-x-full md:translate-x-0 ml-0 p-6 md:p-0 md:-ml-2 md:h-[calc(100vh-3.5rem)] w-5/6 md:w-full overflow-y-auto border-r border-border md:sticky"
   :aria-hidden="!showSidebar" :class="{ 'translate-x-0': showSidebar }">
 
-    <a href="../../../index.html" class="justify-start text-sm md:!hidden bg-background"><span class="font-bold text-clip whitespace-nowrap">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.13.7</code></span>
+    <a href="../../../index.html" class="justify-start text-sm md:!hidden bg-background"><span class="font-bold text-clip whitespace-nowrap">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.14.0</code></span>
     </a>
 
     <div class="relative overflow-hidden md:overflow-auto my-4 md:my-0">
@@ -157,7 +157,7 @@
      class="flex items-center mb-4 space-x-1 text-sm text-muted-foreground">
   <a class="overflow-hidden text-ellipsis whitespace-nowrap hover:text-foreground"
      href="../../../index.html">
-    <span class="hidden md:inline">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.13.7</code></span>
+    <span class="hidden md:inline">airflow-supervisor <code style='font-size: var(--font-size--small--4);color: var(--sd-color-primary);'>v1.14.0</code></span>
     <svg xmlns="http://www.w3.org/2000/svg"
          height="18"
          width="18"
@@ -183,7 +183,7 @@
 </span><span id="line-2"><span class="kn">from</span><span class="w"> </span><span class="nn">graphlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">TopologicalSorter</span>
 </span><span id="line-3"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
 </span><span id="line-4">
-</span><span id="line-5"><span class="kn">from</span><span class="w"> </span><span class="nn">airflow_pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pool</span>
+</span><span id="line-5"><span class="kn">from</span><span class="w"> </span><span class="nn">airflow_pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Downtime</span><span class="p">,</span> <span class="n">Pool</span>
 </span><span id="line-6"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Field</span><span class="p">,</span> <span class="n">model_validator</span>
 </span><span id="line-7"><span class="kn">from</span><span class="w"> </span><span class="nn">supervisor_pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">SupervisorConvenienceConfiguration</span>
 </span><span id="line-8">
@@ -247,94 +247,106 @@
 </span><span id="line-64">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
 </span><span id="line-65">        <span class="n">description</span><span class="o">=</span><span class="s2">"Max number of retriggers of Supervisor job (e.g. max number of checks separated by `check_interval`)"</span><span class="p">,</span>
 </span><span id="line-66">    <span class="p">)</span>
-</span><span id="line-67">
-</span><span id="line-68">    <span class="n">reference_date</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"start_date"</span><span class="p">,</span> <span class="s2">"logical_date"</span><span class="p">,</span> <span class="s2">"data_interval_end"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-69">        <span class="n">default</span><span class="o">=</span><span class="s2">"data_interval_end"</span><span class="p">,</span>
-</span><span id="line-70">        <span class="n">description</span><span class="o">=</span><span class="s2">"Reference date for the job. NOTE: Airflow schedules after end of date interval, so `data_interval_end` is the default"</span><span class="p">,</span>
-</span><span id="line-71">    <span class="p">)</span>
-</span><span id="line-72">
-</span><span id="line-73">    <span class="c1"># Airflow-specific settings</span>
-</span><span id="line-74">    <span class="n">pool</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Pool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-75">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span id="line-76">        <span class="n">description</span><span class="o">=</span><span class="s2">"Airflow pool to use for the job. If not set, the job will use the default pool, or the pool from a balancer host."</span><span class="p">,</span>
-</span><span id="line-77">    <span class="p">)</span>
-</span><span id="line-78">
-</span><span id="line-79"><span class="w">    </span><span class="sd">"""Other Airflow Configuration"""</span>
-</span><span id="line-80">    <span class="c1"># Should the programs be stopped when the DAG finishes?</span>
-</span><span id="line-81">    <span class="n">stop_on_exit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Stop supervisor on dag completion"</span><span class="p">)</span>
-</span><span id="line-82">
-</span><span id="line-83">    <span class="c1"># Should the supervisor folder be removed on dag completion?</span>
-</span><span id="line-84">    <span class="n">cleanup</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-85">        <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Cleanup supervisor folder on dag completion. Note: stop_on_exit must be True"</span>
-</span><span id="line-86">    <span class="p">)</span>
-</span><span id="line-87">
-</span><span id="line-88">    <span class="c1"># For Jobs that do not shutdown, e.g. stop_on_exit=False, one might want to configure them to</span>
-</span><span id="line-89">    <span class="c1"># restart when the DAG is rescheduled by airflow or retriggered by airflow-ha</span>
-</span><span id="line-90">    <span class="n">restart_on_initial</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-91">        <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span id="line-92">        <span class="n">description</span><span class="o">=</span><span class="s2">"Restart the job when the DAG is run directly via airflow (NOT retriggered). This is useful for jobs that do not shutdown"</span><span class="p">,</span>
-</span><span id="line-93">    <span class="p">)</span>
-</span><span id="line-94">    <span class="n">restart_on_retrigger</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-95">        <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span id="line-96">        <span class="n">description</span><span class="o">=</span><span class="s2">"Restart the job when the DAG is retriggered. This is useful for jobs that do not shutdown"</span><span class="p">,</span>
-</span><span id="line-97">    <span class="p">)</span>
-</span><span id="line-98">
-</span><span id="line-99">    <span class="n">preset</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"always_on"</span><span class="p">,</span> <span class="s2">"daily"</span><span class="p">,</span> <span class="s2">"half_day"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-100">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Lifecycle defaults applied before explicit configuration values"</span>
-</span><span id="line-101">    <span class="p">)</span>
-</span><span id="line-102">
-</span><span id="line-103">    <span class="n">program_lifecycle</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProgramLifecycleConfiguration</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
-</span><span id="line-104">        <span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span>
-</span><span id="line-105">        <span class="n">description</span><span class="o">=</span><span class="s2">"Policies for discrete Supervisor program tasks; set null to retain the grouped lifecycle"</span><span class="p">,</span>
-</span><span id="line-106">    <span class="p">)</span>
-</span><span id="line-107">
-</span><span id="line-108">    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
-</span><span id="line-109">    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_program_lifecycle</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-</span><span id="line-110">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-111">            <span class="k">return</span> <span class="bp">self</span>
-</span><span id="line-112">        <span class="n">names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">program</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fcgiprogram</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-113">        <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-</span><span id="line-114">            <span class="n">names</span><span class="o">.</span><span class="n">difference_update</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">programs</span><span class="p">)</span>
-</span><span id="line-115">        <span class="n">names</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span id="line-116">        <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span><span class="p">:</span>
-</span><span id="line-117">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="p">:</span>
-</span><span id="line-118">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"program_lifecycle requires at least one Supervisor program group"</span><span class="p">)</span>
-</span><span id="line-119">            <span class="k">return</span> <span class="bp">self</span>
-</span><span id="line-120">        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="p">)</span> <span class="o">-</span> <span class="n">names</span>
-</span><span id="line-121">        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span id="line-122">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown Supervisor program groups: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-123">        <span class="n">start_graph</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
-</span><span id="line-124">        <span class="n">stop_graph</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
-</span><span id="line-125">        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">policy</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-126">            <span class="n">unknown</span> <span class="o">=</span> <span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">stop_before</span><span class="p">))</span> <span class="o">-</span> <span class="n">names</span>
-</span><span id="line-127">            <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-</span><span id="line-128">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown lifecycle dependencies for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-129">            <span class="n">start_graph</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">)</span>
-</span><span id="line-130">            <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">:</span>
-</span><span id="line-131">                <span class="n">stop_graph</span><span class="p">[</span><span class="n">parent</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-132">            <span class="k">for</span> <span class="n">after</span> <span class="ow">in</span> <span class="n">policy</span><span class="o">.</span><span class="n">stop_before</span><span class="p">:</span>
-</span><span id="line-133">                <span class="n">stop_graph</span><span class="p">[</span><span class="n">after</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-134">            <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">required</span> <span class="ow">and</span> <span class="n">policy</span><span class="o">.</span><span class="n">max_consecutive_failures</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-135">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: max_consecutive_failures requires required=False"</span><span class="p">)</span>
-</span><span id="line-136">        <span class="nb">tuple</span><span class="p">(</span><span class="n">TopologicalSorter</span><span class="p">(</span><span class="n">start_graph</span><span class="p">)</span><span class="o">.</span><span class="n">static_order</span><span class="p">())</span>
-</span><span id="line-137">        <span class="nb">tuple</span><span class="p">(</span><span class="n">TopologicalSorter</span><span class="p">(</span><span class="n">stop_graph</span><span class="p">)</span><span class="o">.</span><span class="n">static_order</span><span class="p">())</span>
-</span><span id="line-138">        <span class="k">return</span> <span class="bp">self</span>
-</span><span id="line-139">
-</span><span id="line-140">    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
-</span><span id="line-141">    <span class="nd">@classmethod</span>
-</span><span id="line-142">    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_preset</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
-</span><span id="line-143">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"preset"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">values</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_PRESETS</span><span class="p">:</span>
-</span><span id="line-144">            <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-145">                <span class="s2">"check_interval"</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">30</span><span class="p">),</span>
-</span><span id="line-146">                <span class="s2">"check_timeout"</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">8</span><span class="p">),</span>
-</span><span id="line-147">                <span class="o">**</span><span class="n">_PRESETS</span><span class="p">[</span><span class="n">values</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]],</span>
-</span><span id="line-148">                <span class="o">**</span><span class="n">values</span><span class="p">,</span>
-</span><span id="line-149">            <span class="p">}</span>
-</span><span id="line-150">        <span class="k">return</span> <span class="n">values</span></div>
-
+</span><span id="line-67">    <span class="n">maxfailures</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-68">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="line-69">        <span class="n">description</span><span class="o">=</span><span class="s2">"Stop retriggering after this many failed checks within `failurewindow`"</span><span class="p">,</span>
+</span><span id="line-70">    <span class="p">)</span>
+</span><span id="line-71">    <span class="n">failurewindow</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-72">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="line-73">        <span class="n">description</span><span class="o">=</span><span class="s2">"Only failed checks this recent count toward `maxfailures`; unset counts the whole retrigger chain"</span><span class="p">,</span>
+</span><span id="line-74">    <span class="p">)</span>
+</span><span id="line-75">    <span class="n">downtime</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Downtime</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-76">        <span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">,</span>
+</span><span id="line-77">        <span class="n">description</span><span class="o">=</span><span class="s2">"Windows when the host is expected to be down; failures then neither count nor alert. Balancer host windows are added"</span><span class="p">,</span>
+</span><span id="line-78">    <span class="p">)</span>
+</span><span id="line-79">
+</span><span id="line-80">    <span class="n">reference_date</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"start_date"</span><span class="p">,</span> <span class="s2">"logical_date"</span><span class="p">,</span> <span class="s2">"data_interval_end"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-81">        <span class="n">default</span><span class="o">=</span><span class="s2">"data_interval_end"</span><span class="p">,</span>
+</span><span id="line-82">        <span class="n">description</span><span class="o">=</span><span class="s2">"Reference date for the job. NOTE: Airflow schedules after end of date interval, so `data_interval_end` is the default"</span><span class="p">,</span>
+</span><span id="line-83">    <span class="p">)</span>
+</span><span id="line-84">
+</span><span id="line-85">    <span class="c1"># Airflow-specific settings</span>
+</span><span id="line-86">    <span class="n">pool</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Pool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-87">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="line-88">        <span class="n">description</span><span class="o">=</span><span class="s2">"Airflow pool to use for the job. If not set, the job will use the default pool, or the pool from a balancer host."</span><span class="p">,</span>
+</span><span id="line-89">    <span class="p">)</span>
+</span><span id="line-90">
+</span><span id="line-91"><span class="w">    </span><span class="sd">"""Other Airflow Configuration"""</span>
+</span><span id="line-92">    <span class="c1"># Should the programs be stopped when the DAG finishes?</span>
+</span><span id="line-93">    <span class="n">stop_on_exit</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Stop supervisor on dag completion"</span><span class="p">)</span>
+</span><span id="line-94">
+</span><span id="line-95">    <span class="c1"># Should the supervisor folder be removed on dag completion?</span>
+</span><span id="line-96">    <span class="n">cleanup</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-97">        <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Cleanup supervisor folder on dag completion. Note: stop_on_exit must be True"</span>
+</span><span id="line-98">    <span class="p">)</span>
+</span><span id="line-99">
+</span><span id="line-100">    <span class="c1"># For Jobs that do not shutdown, e.g. stop_on_exit=False, one might want to configure them to</span>
+</span><span id="line-101">    <span class="c1"># restart when the DAG is rescheduled by airflow or retriggered by airflow-ha</span>
+</span><span id="line-102">    <span class="n">restart_on_initial</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-103">        <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="line-104">        <span class="n">description</span><span class="o">=</span><span class="s2">"Restart the job when the DAG is run directly via airflow (NOT retriggered). This is useful for jobs that do not shutdown"</span><span class="p">,</span>
+</span><span id="line-105">    <span class="p">)</span>
+</span><span id="line-106">    <span class="n">restart_on_retrigger</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-107">        <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="line-108">        <span class="n">description</span><span class="o">=</span><span class="s2">"Restart the job when the DAG is retriggered. This is useful for jobs that do not shutdown"</span><span class="p">,</span>
+</span><span id="line-109">    <span class="p">)</span>
+</span><span id="line-110">
+</span><span id="line-111">    <span class="n">preset</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"always_on"</span><span class="p">,</span> <span class="s2">"daily"</span><span class="p">,</span> <span class="s2">"half_day"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-112">        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"Lifecycle defaults applied before explicit configuration values"</span>
+</span><span id="line-113">    <span class="p">)</span>
+</span><span id="line-114">
+</span><span id="line-115">    <span class="n">program_lifecycle</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProgramLifecycleConfiguration</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span>
+</span><span id="line-116">        <span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span>
+</span><span id="line-117">        <span class="n">description</span><span class="o">=</span><span class="s2">"Policies for discrete Supervisor program tasks; set null to retain the grouped lifecycle"</span><span class="p">,</span>
+</span><span id="line-118">    <span class="p">)</span>
+</span><span id="line-119">
+</span><span id="line-120">    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"after"</span><span class="p">)</span>
+</span><span id="line-121">    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_program_lifecycle</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+</span><span id="line-122">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-123">            <span class="k">return</span> <span class="bp">self</span>
+</span><span id="line-124">        <span class="n">names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">program</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fcgiprogram</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-125">        <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+</span><span id="line-126">            <span class="n">names</span><span class="o">.</span><span class="n">difference_update</span><span class="p">(</span><span class="n">group</span><span class="o">.</span><span class="n">programs</span><span class="p">)</span>
+</span><span id="line-127">        <span class="n">names</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span id="line-128">        <span class="k">if</span> <span class="ow">not</span> <span class="n">names</span><span class="p">:</span>
+</span><span id="line-129">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="p">:</span>
+</span><span id="line-130">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"program_lifecycle requires at least one Supervisor program group"</span><span class="p">)</span>
+</span><span id="line-131">            <span class="k">return</span> <span class="bp">self</span>
+</span><span id="line-132">        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="p">)</span> <span class="o">-</span> <span class="n">names</span>
+</span><span id="line-133">        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span id="line-134">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown Supervisor program groups: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-135">        <span class="n">start_graph</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+</span><span id="line-136">        <span class="n">stop_graph</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">}</span>
+</span><span id="line-137">        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">policy</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">program_lifecycle</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-138">            <span class="n">unknown</span> <span class="o">=</span> <span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">)</span> <span class="o">|</span> <span class="nb">set</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">stop_before</span><span class="p">))</span> <span class="o">-</span> <span class="n">names</span>
+</span><span id="line-139">            <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+</span><span id="line-140">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown lifecycle dependencies for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-141">            <span class="n">start_graph</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">)</span>
+</span><span id="line-142">            <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">policy</span><span class="o">.</span><span class="n">start_after</span><span class="p">:</span>
+</span><span id="line-143">                <span class="n">stop_graph</span><span class="p">[</span><span class="n">parent</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-144">            <span class="k">for</span> <span class="n">after</span> <span class="ow">in</span> <span class="n">policy</span><span class="o">.</span><span class="n">stop_before</span><span class="p">:</span>
+</span><span id="line-145">                <span class="n">stop_graph</span><span class="p">[</span><span class="n">after</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-146">            <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">required</span> <span class="ow">and</span> <span class="n">policy</span><span class="o">.</span><span class="n">max_consecutive_failures</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-147">                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: max_consecutive_failures requires required=False"</span><span class="p">)</span>
+</span><span id="line-148">        <span class="nb">tuple</span><span class="p">(</span><span class="n">TopologicalSorter</span><span class="p">(</span><span class="n">start_graph</span><span class="p">)</span><span class="o">.</span><span class="n">static_order</span><span class="p">())</span>
+</span><span id="line-149">        <span class="nb">tuple</span><span class="p">(</span><span class="n">TopologicalSorter</span><span class="p">(</span><span class="n">stop_graph</span><span class="p">)</span><span class="o">.</span><span class="n">static_order</span><span class="p">())</span>
+</span><span id="line-150">        <span class="k">return</span> <span class="bp">self</span>
 </span><span id="line-151">
-</span><span id="line-152">
-</span><span id="line-153"><span class="n">load_airflow_config</span> <span class="o">=</span> <span class="n">SupervisorAirflowConfiguration</span><span class="o">.</span><span class="n">load</span>
+</span><span id="line-152">    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"before"</span><span class="p">)</span>
+</span><span id="line-153">    <span class="nd">@classmethod</span>
+</span><span id="line-154">    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_preset</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
+</span><span id="line-155">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"preset"</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">values</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_PRESETS</span><span class="p">:</span>
+</span><span id="line-156">            <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-157">                <span class="s2">"check_interval"</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">30</span><span class="p">),</span>
+</span><span id="line-158">                <span class="s2">"check_timeout"</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">8</span><span class="p">),</span>
+</span><span id="line-159">                <span class="o">**</span><span class="n">_PRESETS</span><span class="p">[</span><span class="n">values</span><span class="p">[</span><span class="s2">"preset"</span><span class="p">]],</span>
+</span><span id="line-160">                <span class="o">**</span><span class="n">values</span><span class="p">,</span>
+</span><span id="line-161">            <span class="p">}</span>
+</span><span id="line-162">        <span class="k">return</span> <span class="n">values</span></div>
+
+</span><span id="line-163">
+</span><span id="line-164">
+</span><span id="line-165"><span class="n">load_airflow_config</span> <span class="o">=</span> <span class="n">SupervisorAirflowConfiguration</span><span class="o">.</span><span class="n">load</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -350,7 +362,7 @@
 </footer>
     </div>
     
-    <script src="../../../_static/documentation_options.js?v=44d2ffff"></script>
+    <script src="../../../_static/documentation_options.js?v=01009efc"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>

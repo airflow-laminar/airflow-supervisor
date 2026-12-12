@@ -220,6 +220,26 @@ In Python, set `check_interval=timedelta(seconds=10)`,
 [timing reference](api.md#monitoring-and-lifecycle-fields) for defaults and
 reference dates.
 
+## How to stop alerting during crash loops and reboots
+
+Stop a retrigger chain after repeated failures, and ignore failures while the
+host is in a planned downtime window:
+
+```yaml
+maxfailures: 3
+failurewindow: 01:00:00
+downtime:
+  - cron: "5 5 * * 6"
+    duration: 00:30:00
+    timezone: America/New_York
+```
+
+After three failed checks within an hour, the lifecycle follows its stop branch
+and fails once instead of retriggering. Failed runs during a downtime window still
+retrigger, but they are not counted and airflow-priority does not alert for them.
+Hosts from `airflow-balancer` bring their own `downtime`, so SSH jobs placed with a
+host query need only the limits.
+
 ## How to choose lifecycle defaults
 
 Use a preset when several jobs need the same monitoring and cleanup settings:

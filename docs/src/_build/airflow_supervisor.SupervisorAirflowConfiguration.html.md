@@ -34,6 +34,18 @@ End time of Supervisor job
 
 Max number of retriggers of Supervisor job (e.g. max number of checks separated by check_interval)
 
+#### *field* maxfailures *: int | None* *= None*
+
+Stop retriggering after this many failed checks within failurewindow
+
+#### *field* failurewindow *: timedelta | None* *= None*
+
+Only failed checks this recent count toward maxfailures; unset counts the whole retrigger chain
+
+#### *field* downtime *: list[Downtime]* *[Optional]*
+
+Windows when the host is expected to be down; failures then neither count nor alert. Balancer host windows are added
+
 #### *field* reference_date *: Literal['start_date', 'logical_date', 'data_interval_end']* *= 'data_interval_end'*
 
 Reference date for the job. NOTE: Airflow schedules after end of date interval, so data_interval_end is the default

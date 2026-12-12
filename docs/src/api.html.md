@@ -287,6 +287,9 @@ branch, as described above.
 | `runtime`              | `None`              | Monitoring end condition relative to `reference_date`.                                                 |
 | `endtime`              | `None`              | Time-of-day end condition passed to `airflow-ha`.                                                      |
 | `maxretrigger`         | `None`              | Retrigger limit passed to `airflow-ha`.                                                                |
+| `maxfailures`          | `None`              | Stops retriggering after this many failed checks within `failurewindow`.                               |
+| `failurewindow`        | `None`              | Age limit for failures counted by `maxfailures`; `None` counts the whole retrigger chain.              |
+| `downtime`             | `[]`                | `airflow-pydantic` `Downtime` windows; failures during them are not counted and do not alert.          |
 | `reference_date`       | `data_interval_end` | Reference for end conditions; also accepts `start_date` or `logical_date`.                             |
 | `pool`                 | `None`              | Airflow pool name or `airflow-pydantic` `Pool`.                                                        |
 | `stop_on_exit`         | `True`              | Enables program stop on the success path.                                                              |
@@ -296,8 +299,10 @@ branch, as described above.
 
 Duration fields accept Python `timedelta` values or numeric seconds and duration
 strings in YAML. These fields are passed to `HighAvailabilityOperator` as
-`poke_interval`, `timeout`, `runtime`, `endtime`, `maxretrigger`, and
-`reference_date`. The sensor uses `mode="poke"`.
+`poke_interval`, `timeout`, `runtime`, `endtime`, `maxretrigger`,
+`reference_date`, `maxfailures`, `failurewindow`, and `downtime`. The sensor uses
+`mode="poke"`. `SupervisorSSH` adds the balancer host’s `downtime` windows to the
+configuration’s.
 
 ### SSH fields
 
