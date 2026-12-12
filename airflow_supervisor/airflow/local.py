@@ -405,6 +405,9 @@ class Supervisor:
                 "endtime": self._cfg.endtime,
                 "maxretrigger": self._cfg.maxretrigger,
                 "reference_date": self._cfg.reference_date,
+                "maxfailures": self._cfg.maxfailures,
+                "failurewindow": self._cfg.failurewindow,
+                "downtime": self._cfg.downtime,
                 # Pass through
                 **self.get_base_operator_kwargs(),
                 **self.get_step_kwargs(step),

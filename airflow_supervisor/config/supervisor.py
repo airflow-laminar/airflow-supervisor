@@ -2,7 +2,7 @@ from datetime import time, timedelta
 from graphlib import TopologicalSorter
 from typing import Literal
 
-from airflow_pydantic import Pool
+from airflow_pydantic import Downtime, Pool
 from pydantic import Field, model_validator
 from supervisor_pydantic import SupervisorConvenienceConfiguration
 
@@ -63,6 +63,18 @@ class SupervisorAirflowConfiguration(SupervisorConvenienceConfiguration):
     maxretrigger: int | None = Field(
         default=None,
         description="Max number of retriggers of Supervisor job (e.g. max number of checks separated by `check_interval`)",
+    )
+    maxfailures: int | None = Field(
+        default=None,
+        description="Stop retriggering after this many failed checks within `failurewindow`",
+    )
+    failurewindow: timedelta | None = Field(
+        default=None,
+        description="Only failed checks this recent count toward `maxfailures`; unset counts the whole retrigger chain",
+    )
+    downtime: list[Downtime] = Field(
+        default_factory=list,
+        description="Windows when the host is expected to be down; failures then neither count nor alert. Balancer host windows are added",
     )
 
     reference_date: Literal["start_date", "logical_date", "data_interval_end"] = Field(

@@ -77,6 +77,10 @@ class SupervisorSSH(Supervisor):
             # Ensure host matches the configuration
             cfg.host = host.name
 
+            # Planned host downtime suppresses failure counting and alerts
+            if any(window not in cfg.downtime for window in host.downtime):
+                cfg.downtime = [*cfg.downtime, *(window for window in host.downtime if window not in cfg.downtime)]
+
             # Extract pool if available
             if host.pool and not cfg.pool:
                 _log.info(f"Setting airflow pool to {host.pool}")
